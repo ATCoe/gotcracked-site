@@ -1,10 +1,12 @@
 export const PUBLIC_SITE_ROUTES = Object.freeze([
-  '/', '/request.html', '/appointment.html', '/pc-build.html',
-  '/learn.html', '/account.html', '/privacy.html', '/credits.html', '/404.html'
+  '/', '/services', '/services/phones', '/services/tablets', '/services/computers', '/services/consoles',
+  '/students', '/visit', '/request', '/appointment', '/pickup', '/authorization', '/account', '/mail-in',
+  '/pc-build', '/learn', '/about', '/privacy', '/service-terms', '/warranty', '/credits', '/404.html', '/kiosk/'
 ]);
 
 export const VIEWPORTS = Object.freeze([
   {name:'desktop', width:1440, height:960},
+  {name:'tablet', width:768, height:1024},
   {name:'mobile', width:390, height:844}
 ]);
 

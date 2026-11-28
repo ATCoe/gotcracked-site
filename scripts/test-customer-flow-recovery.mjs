@@ -7,7 +7,7 @@ class Node {
   addEventListener(name,fn){this.listeners[name]=fn;}
   setAttribute(name,value){this.attributes[name]=value;}
   removeAttribute(name){delete this.attributes[name];}
-  focus(){this.focused=true;}
+  focus(){this.focused=true;this.activeWhenFocused=this.classes.has('active');}
   scrollIntoView(){}
 }
 function pcHarness({failure=null,pending=false}={}){
@@ -26,11 +26,11 @@ function pcHarness({failure=null,pending=false}={}){
   return {fields,submit,result,error,startOver,calls,steps,finish:()=>resolve(),send:()=>form.listeners.submit({preventDefault(){}}),current:()=>steps.findIndex(step=>step.classes.has('active'))};
 }
 const pc=pcHarness({pending:true});
-await pc.send();assert.equal(pc.current(),1);await pc.send();assert.equal(pc.current(),2);await pc.send();assert.equal(pc.current(),3);assert.equal(pc.calls.length,0,'Enter on each early survey step must not send a build');
+await pc.send();assert.equal(pc.current(),1);assert.equal(pc.steps[1].activeWhenFocused,true,'PC survey step becomes visible before keyboard focus moves');await pc.send();assert.equal(pc.current(),2);await pc.send();assert.equal(pc.current(),3);assert.equal(pc.calls.length,0,'Enter on each early survey step must not send a build');
 pc.fields.budget.valid=false;await pc.send();assert.equal(pc.current(),1);assert.equal(pc.fields.budget.focused,true);assert.equal(pc.fields.budget.attributes['aria-invalid'],'true');assert.equal(pc.calls.length,0,'final submit must revalidate hidden earlier steps');
 pc.fields.budget.valid=true;await pc.send();await pc.send();
 const sending=pc.send();await pc.send();assert.equal(pc.calls.length,1,'in-flight keyboard submits must be ignored');assert.equal(pc.submit.disabled,true);assert.equal(Object.hasOwn(pc.calls[0],'clientRequestId'),false,'frontend must not invent a backend idempotency contract');pc.finish();await sending;
-assert.equal(pc.result.classes.has('active'),true);assert.equal(pc.submit.disabled,false);pc.startOver.listeners.click();assert.equal(pc.current(),0);assert.equal(pc.fields.budget.attributes['aria-invalid'],undefined);
+assert.equal(pc.result.classes.has('active'),true);assert.equal(pc.result.activeWhenFocused,true,'PC build result receives focus after it becomes visible');assert.equal(pc.submit.disabled,false);pc.startOver.listeners.click();assert.equal(pc.current(),0);assert.equal(pc.fields.budget.attributes['aria-invalid'],undefined);
 for(const [failure,message] of [['validation',/valid budget/],['network',/could not confirm whether.*saved.*call.*before sending it again/i]]){
   const page=pcHarness({failure});for(let i=0;i<4;i++)await page.send();assert.match(page.error.textContent,message);assert.equal(page.calls.length,1,'failed requests must not auto-retry');assert.equal(page.error.focused,true);
 }
@@ -38,12 +38,13 @@ const pcHtml=read('pc-build.html');assert.equal((pcHtml.match(/id="pc-build-erro
 
 const accountSource=read('customer-account.js');
 const helper=accountSource.split('\n').find(line=>line.startsWith('function hideRepairRecords()'));
+const profileHelpers=accountSource.slice(accountSource.indexOf('function setRefreshStatus('),accountSource.indexOf('async function handlePaymentReturn('));
 const logout=accountSource.slice(accountSource.indexOf("SIGNOUT?.addEventListener('click'"),accountSource.indexOf("\ndocument.addEventListener('click'"));
 async function logoutCase(response,reject=false){
   const button=new Node(),lookup=new Node(),dashboard=new Node(),records=new Map(['#active-repairs','#repair-history','#account-metrics','#customer-greeting','#customer-subtitle'].map(selector=>{const node=new Node();node.textContent='Private Repair';return[selector,node];}));
   let calls=0;const removed=[],toasts=[];
   const context={SIGNOUT:button,bundle:{private:true},accountViewRevision:0,accountSessionClosing:false,pendingAccountRequests:new Set(),showSessionAction(visible){button.hidden=!visible;},DIALOG_CONTENT:new Node(),closeDialog(){},SESSION_KEY:'test-session',legacyToken:'old-session',$:selector=>selector==='#lookup-form'?lookup:records.get(selector),api:async()=>{calls++;if(reject)throw new Error('Offline');return response;},localStorage:{removeItem:key=>removed.push(key)},showAuth(){dashboard.hidden=true;button.hidden=true;},showLookup(){},busy(node,on){node.disabled=on;},toast:message=>toasts.push(message),setStatus(_form,message){lookup.textContent=message;}};
-  vm.runInNewContext(helper+'\n'+logout,context);await button.listeners.click();return{button,lookup,dashboard,records,removed,toasts,calls,context};
+  vm.runInNewContext(profileHelpers+'\n'+helper+'\n'+logout,context);await button.listeners.click();return{button,lookup,dashboard,records,removed,toasts,calls,context};
 }
 const cleared=await logoutCase({ok:true,localSessionCleared:true,upstreamRevoked:true});assert.equal(cleared.button.hidden,true);assert.equal(cleared.context.bundle,null);assert.equal(cleared.removed.length,1);assert.equal(cleared.toasts[0],'Signed Out.');
 const localOnly=await logoutCase({ok:true,localSessionCleared:true,upstreamRevoked:false});assert.match(localOnly.toasts[0],/on This Device.*Could Not Be Confirmed/);
@@ -55,7 +56,7 @@ const cancellation=accountSource.slice(accountSource.indexOf('async function han
 const notices=[];vm.runInNewContext(cancellation+'\nhandlePaymentReturn();',{accountViewRevision:0,accountSessionClosing:false,paymentReturnHandled:false,PAYMENT_RETURN:'cancelled',history:{replaceState(){}},location:{pathname:'/account',hash:''},toast:message=>notices.push(message)});
 assert.match(notices[0],/Checkout Was Closed/);assert.doesNotMatch(notices[0],/no payment|unpaid|charged|recorded|paid/i);
 let finishProfile,rendered=0;
-const profileContext={accountViewRevision:0,accountSessionClosing:false,bundle:null,api:()=>new Promise(resolve=>{finishProfile=resolve;}),render(){rendered++;},toast(){}};
-vm.runInNewContext(accountSource.split('\n').find(line=>line.startsWith('async function loadProfile(')),profileContext);
+const profileContext={accountViewRevision:0,profileRequestRevision:0,accountSessionClosing:false,bundle:null,api:()=>new Promise(resolve=>{finishProfile=resolve;}),render(){rendered++;},toast(){}};
+vm.runInNewContext(profileHelpers,profileContext);
 const lateProfile=profileContext.loadProfile({quiet:true});profileContext.accountViewRevision++;finishProfile({repairs:[{private:true}]});assert.equal(await lateProfile,false);assert.equal(rendered,0,'an old profile response must never restore repairs after sign-out');assert.equal(profileContext.bundle,null);
 console.log(JSON.stringify({ok:true,pcRecoveryScenarios:6,logoutScenarios:4,cancellationCopyCases:1,backend:'mocked',realLeads:0,realMessages:0,realPayments:0}));

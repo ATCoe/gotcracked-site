@@ -1,1 +1,9 @@
-{"name":"gotcracked-customer-site","private":true,"scripts":{"dev":"node scripts/preview-server.mjs","test":"node scripts/test-customer-request-recovery.mjs && node scripts/test-store-hours.mjs && python scripts/test-internal-links.py"}}
+{
+  "name": "gotcracked-customer-site",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/preview-server.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "test:links": "node scripts/test-internal-links.mjs"
+  }
+}

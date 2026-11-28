@@ -27,3 +27,7 @@
 .estimate-decision-status:empty{display:none}.estimate-decision-status{margin:14px 0 0;padding:12px;border-radius:10px;border:1px solid #4f6782;background:#172d46;color:#eaf2ff;line-height:1.5;font-size:.86rem}
 .repair-actions button:disabled{opacity:.6;cursor:wait}
 @media(max-width:620px){.repair-estimate{padding:14px}}
+/* A failed refresh retains verified records and makes the retry reachable. */
+.account-refresh-status{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 24px;padding:16px 18px;border:1px solid #846c3d;border-radius:12px;background:#282416;color:#f4e6c6}
+.account-refresh-status strong{font-size:.9rem}.account-refresh-status p{margin:5px 0 0;color:#d5c7a9;font-size:.84rem;line-height:1.5}.account-refresh-status button{flex:0 0 auto;min-height:44px}
+@media(max-width:600px){.account-refresh-status{align-items:flex-start;flex-direction:column;gap:12px}.account-refresh-status button{align-self:flex-start}}
