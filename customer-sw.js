@@ -1,5 +1,5 @@
 /* GotCracked customer PWA: cache the public shell only. Repair accounts and APIs stay network-only. */
-const CACHE_NAME = 'gotcracked-customer-shell-v18-circuit-etchings';
+const CACHE_NAME = 'gotcracked-customer-shell-v19-execution-audit';
 const PUBLIC_SHELL = [
   '/',
   '/index.html',
@@ -9,8 +9,24 @@ const PUBLIC_SHELL = [
   '/privacy.html',
   '/styles.css',
   '/hardening.css',
-  '/app.js',
+  '/customer-design.css?v=20261113-circuit-etchings1',
+  '/customer-chat.css?v=20260924-human-handoff1',
+  '/supabase.js?v=20260826-release3',
+  '/app.js?v=20261128-customer-audit1',
+  '/customer-chat.js?v=20261029-chat-recovery1',
+  '/store-hours.js?v=20261029-form-recovery1',
+  '/customer-pwa.js?v=20261030-draft-safe1',
   '/customer-pwa.js',
+  '/assets/gotcracked-portal-logo.png',
+  '/assets/customer-art/hero.webp',
+  '/assets/customer-art/repair-tools.webp',
+  '/assets/etchings/circuit-field.svg',
+  '/assets/etchings/phone.svg',
+  '/assets/etchings/tablet.svg',
+  '/assets/etchings/computer.svg',
+  '/assets/etchings/console.svg',
+  '/assets/ui/pin.svg',
+  '/assets/ui/repair.svg',
   '/assets/gotcracked-customer-app-icon-192.png?v=20260921-visual1',
   '/assets/gotcracked-customer-app-icon-512.png?v=20260921-visual1'
 ];
@@ -55,10 +71,10 @@ self.addEventListener('fetch', event => {
   event.respondWith(caches.match(request).then(cached => {
     const network = fetch(request).then(response => {
       if (response.ok && response.type === 'basic') {
-        caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+        void caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone())).catch(() => {});
       }
       return response;
-    });
+    }).catch(error => { if (cached) return cached; throw error; });
     return cached || network;
   }));
 });

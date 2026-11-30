@@ -5,10 +5,13 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const block = source.slice(source.indexOf('  const bookingForm ='), source.indexOf('  const appointmentForm ='));
 class Node {
-  constructor() { this.listeners = {}; this.style = {}; this.dataset = {}; this.value = ''; this.innerHTML = ''; this.textContent = ''; this.disabled = false; this.classes = new Set(); this.classList = { add: name => this.classes.add(name), remove: name => this.classes.delete(name), toggle: (name, on) => on ? this.classes.add(name) : this.classes.delete(name), contains: name => this.classes.has(name) }; }
+  constructor() { this.listeners = {}; this.attributes = {}; this.style = {}; this.dataset = {}; this.value = ''; this.innerHTML = ''; this.textContent = ''; this.disabled = false; this.classes = new Set(); this.classList = { add: name => this.classes.add(name), remove: name => this.classes.delete(name), toggle: (name, on) => on ? this.classes.add(name) : this.classes.delete(name), contains: name => this.classes.has(name) }; }
   addEventListener(name, fn) { this.listeners[name] = fn; }
   scrollIntoView() {}
-  focus() { this.focused = true; }
+  focus() { this.focused = true; this.visibleWhenFocused = this.classes.has('active'); }
+  setAttribute(name,value) { this.attributes[name]=value; }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  removeAttribute(name) { delete this.attributes[name]; }
 }
 function harness({ fail = false, pending = false, mode = 'walk_in' } = {}) {
   const form = new Node(), submit = new Node(), success = new Node(), error = new Node(), reset = new Node();
@@ -37,6 +40,8 @@ function harness({ fail = false, pending = false, mode = 'walk_in' } = {}) {
     if (selector === '.form-progress span') return progress;
     if (selector === '.form-step, .form-progress') return [...steps,...progress];
     if (selector === '.invalid') return Object.values(fields).filter(field => field.classes.has('invalid'));
+    if (selector === '[aria-invalid]') return Object.values(fields).filter(field => field.getAttribute('aria-invalid') !== null);
+    if (selector === 'input,select,textarea') return Object.values(fields);
     if (selector === '.field-error') return Object.values(fields).map(field => field.error);
     return [];
   }
@@ -58,8 +63,11 @@ const requestHtml=readFileSync(new URL('../request.html',import.meta.url),'utf8'
 assert.match(requestHtml,/<select name="serviceMode" required><option value="quote">/,'estimate request is the default, with appointment choice explicit');
 assert.doesNotMatch(requestHtml,/>Need(?:ed)? (?:for|by) class Thursday<\//i);
 await page.send(); assert.equal(page.current(),'2'); assert.equal(page.calls.length,0,'Enter on Step 1 must not send a lead');
+assert.equal(page.steps[1].visibleWhenFocused,true,'The next step is visible before keyboard focus is moved to its heading');
+assert.equal(page.fields.email.getAttribute('aria-describedby'),page.fields.email.error.id,'Validation errors are associated with their field');
 page.fields.email.valid=false;
 await page.send(); assert.equal(page.current(),'2'); assert.equal(page.fields.email.focused,true); assert.equal(page.calls.length,0);
+assert.equal(page.fields.email.getAttribute('aria-invalid'),'true');
 page.fields.email.valid=true;
 await page.send(); assert.equal(page.current(),'3'); assert.equal(page.calls.length,0,'Enter on Step 2 must only advance');
 page.fields.model.valid=false;
@@ -71,13 +79,15 @@ assert.equal(page.submit.disabled,true);
 await page.send(); assert.equal(page.calls.length,1,'repeat Enter while pending must not duplicate the request');
 page.finish(); await sending;
 assert.equal(page.success.classes.has('active'),true); assert.equal(page.submit.innerHTML,page.originalMarkup);
+assert.equal(page.success.focused,true,'A successful request moves focus to its visible confirmation');
 
 const failure=harness({fail:true});
 await failure.send(); await failure.send(); await failure.send();
 assert.equal(failure.error.textContent,'Request Failed'); assert.equal(failure.submit.disabled,false); assert.equal(failure.submit.innerHTML,failure.originalMarkup,'error recovery must preserve the designed action label and icon');
-failure.fields.model.classes.add('invalid'); failure.fields.model.error.textContent='Old Error';
+failure.fields.model.classes.add('invalid'); failure.fields.model.error.textContent='Old Error'; failure.fields.model.setAttribute('aria-invalid','true');
 failure.reset.listeners.click();
 assert.equal(failure.error.textContent,''); assert.equal(failure.fields.model.classes.has('invalid'),false); assert.equal(failure.fields.model.error.textContent,'');
+assert.equal(failure.fields.model.getAttribute('aria-invalid'),null,'A new request clears old accessible validation state');
 assert.equal(failure.current(),'1');
 
 function appointmentHarness({ fail=false, pending=false }={}) {
@@ -98,6 +108,7 @@ const appointmentSending=appointment.send();
 await appointment.send(); assert.equal(appointment.calls.length,1,'repeat appointment submit while pending must not create another request');
 appointment.finish(); await appointmentSending;
 assert.equal(appointment.success.classes.has('active'),true); assert.equal(appointment.button.innerHTML,appointmentMarkup);
+assert.equal(appointment.success.focused,true,'Appointment confirmation receives keyboard focus');
 const appointmentFailure=appointmentHarness({fail:true});
 const failedAppointmentMarkup=appointmentFailure.button.innerHTML;
 await appointmentFailure.send();

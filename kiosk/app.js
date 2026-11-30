@@ -5,19 +5,21 @@
   const debugMode = new URLSearchParams(window.location.search).has('debug');
   const steps = ['mode', 'customer', 'device', 'details', 'done'];
   const serviceOptions = [
-    ['Screen repair', 'Cracked glass, display, or touch issues', '▧'],
-    ['Battery replacement', 'Short battery life or swelling', '◒'],
-    ['Charge port cleaning', 'Clear lint and debris safely', '⌁'],
+    ['Screen Repair', 'Cracked glass, display, or touch issues', '▧'],
+    ['Battery Replacement', 'Short battery life or swelling', '◒'],
+    ['Charge Port Cleaning', 'Clear lint and debris safely', '⌁'],
     ['Diagnostics', 'Not sure what is wrong?', '⌕'],
-    ['Computer tune-up', 'Slow, noisy, or unstable computer', '⌘'],
-    ['Data recovery', 'Help retrieving important files', '◫']
+    ['Computer Tune-Up', 'Slow, noisy, or unstable computer', '⌘'],
+    ['Data Recovery', 'Help retrieving important files', '◫']
   ];
   const deviceOptions = ['iPhone / phone', 'iPad / tablet', 'Mac / laptop', 'PC / desktop', 'Game console', 'Other device'];
 
   const state = {
     step: 'mode', mode: '', name: '', phone: '', email: '', device: '', service: '', notes: '', consent: false,
-    appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'mode'
+    appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'mode', clientRequestId: null, submittedPayload: null
   };
+
+  let checkInGeneration = 0, checkInPending = false;
 
   const $ = (selector) => document.querySelector(selector);
   const screenView = $('#screenView');
@@ -70,7 +72,7 @@
   }
 
   function renderMode() {
-    setHeading('STEP 1 OF 4', 'How can we help today?');
+    setHeading('STEP 1 OF 4', 'How Can We Help Today?');
     screenView.innerHTML = `
       <p class="screen-intro">Choose the option that best matches your visit. You can always ask a team member for help.</p>
       <div class="choice-grid mode-grid">
@@ -91,16 +93,16 @@
   }
 
   function renderCustomer() {
-    setHeading('STEP 2 OF 4', 'Tell us who you are');
+    setHeading('STEP 2 OF 4', 'Tell Us Who You Are');
     screenView.innerHTML = `
       <p class="screen-intro">We’ll use this to connect you with your repair and contact you when it’s ready.</p>
       <form class="kiosk-form" id="customerForm" novalidate>
         <div class="form-grid">
-          <label class="field"><span>Full name <b aria-hidden="true">*</b></span><input name="name" autocomplete="name" required placeholder="e.g. Alex Morgan" value="${escapeHtml(state.name)}" /></label>
-          <label class="field"><span>Mobile number <b aria-hidden="true">*</b></span><input name="phone" autocomplete="tel" inputmode="tel" required placeholder="e.g. (540) 555-0123" value="${escapeHtml(state.phone)}" /></label>
+          <label class="field"><span>Full Name <b aria-hidden="true">*</b></span><input name="name" autocomplete="name" required placeholder="e.g. Alex Morgan" value="${escapeHtml(state.name)}" /></label>
+          <label class="field"><span>Mobile Number <b aria-hidden="true">*</b></span><input name="phone" autocomplete="tel" inputmode="tel" required placeholder="e.g. (540) 555-0123" value="${escapeHtml(state.phone)}" /></label>
           <label class="field"><span>Email <b aria-hidden="true">*</b></span><input name="email" autocomplete="email" inputmode="email" type="email" required placeholder="e.g. alex@example.com" value="${escapeHtml(state.email)}" /></label>
         </div>
-        ${state.mode === 'appointment' ? '<label class="field"><span>Appointment reference <small>(optional)</small></span><input name="appointment" autocomplete="off" placeholder="e.g. GC-1042" value="' + escapeHtml(state.appointment) + '" /></label>' : ''}
+        ${state.mode === 'appointment' ? '<label class="field"><span>Appointment Reference <small>(optional)</small></span><input name="appointment" autocomplete="off" placeholder="e.g. GC-1042" value="' + escapeHtml(state.appointment) + '" /></label>' : ''}
         <div class="form-note"><span class="note-dot" aria-hidden="true"></span><span>A confirmation will appear on screen. Please keep your phone nearby for updates.</span></div>
         <div class="form-actions"><button class="button button-secondary" type="button" data-back>${icon('back')} Back</button><button class="button button-primary" type="submit">Continue ${icon('arrow')}</button></div>
       </form>`;
@@ -115,7 +117,7 @@
   }
 
   function renderDevice() {
-    setHeading('STEP 3 OF 4', 'What are we working on?');
+    setHeading('STEP 3 OF 4', 'What Are We Working On?');
     screenView.innerHTML = `
       <p class="screen-intro">Pick a device, then choose the service that feels closest. We’ll confirm the details together.</p>
       <form class="kiosk-form" id="deviceForm" novalidate>
@@ -134,15 +136,15 @@
   }
 
   function renderDetails() {
-    setHeading('STEP 4 OF 4', 'A couple of final details');
+    setHeading('STEP 4 OF 4', 'A Couple of Final Details');
     screenView.innerHTML = `
       <p class="screen-intro">Add anything that will help our technicians understand the issue before they take a closer look.</p>
       <form class="kiosk-form" id="detailsForm" novalidate>
         <label class="field"><span>What’s happening? <small>(optional)</small></span><textarea name="notes" rows="4" placeholder="Tell us what you noticed…">${escapeHtml(state.notes)}</textarea></label>
         <label class="consent-row"><input type="checkbox" name="consent" ${state.consent ? 'checked' : ''} required /><span class="custom-check" aria-hidden="true">${icon('check')}</span><span>I agree to GotCracked using these details to manage my repair. <b aria-hidden="true">*</b></span></label>
-        <details class="privacy-details"><summary>Read the privacy notice</summary><p>We use your contact details to identify this repair, provide service updates, and help our team assist you. Access is limited to repair operations. Ask a team member if you need your information corrected or removed.</p></details>
+        <details class="privacy-details"><summary>Read the Privacy Notice</summary><p>We use your contact details to identify this repair, provide service updates, and help our team assist you. Access is limited to repair operations. Ask a team member if you need your information corrected or removed.</p></details>
         <div class="review-card"><span class="review-check">${icon('check')}</span><div><strong>${escapeHtml(state.service)}</strong><span>${escapeHtml(state.device)} · ${state.mode === 'appointment' ? 'Appointment' : 'Walk-in'}</span></div><button type="button" class="text-button" data-edit-device>Edit</button></div>
-        <div class="form-actions"><button class="button button-secondary" type="button" data-back>${icon('back')} Back</button><button class="button button-primary" type="submit">Check me in ${icon('arrow')}</button></div>
+        <div class="form-actions"><button class="button button-secondary" type="button" data-back>${icon('back')} Back</button><button class="button button-primary" type="submit">Check Me In ${icon('arrow')}</button></div>
       </form>`;
     $('#detailsForm').addEventListener('submit', (event) => { event.preventDefault(); const form = new FormData(event.currentTarget); state.notes = String(form.get('notes') || '').trim(); state.consent = form.get('consent') === 'on'; if (!state.consent) return showInlineError('Please agree to the privacy notice before checking in.'); submitCheckIn(); });
     screenView.querySelector('[data-edit-device]').addEventListener('click', () => { state.step = 'device'; render(); });
@@ -162,9 +164,9 @@
   }
 
   function renderHandoff() {
-    setHeading('STAFF ASSISTANCE', 'A team member is helping');
-    screenView.innerHTML = `<div class="handoff-screen"><div class="handoff-icon">${icon('phone')}</div><h3>Review this check-in together.</h3><p class="screen-intro">Confirm the customer and repair details, then continue. Add any private staff notes in Portal after the request is received.</p><div class="handoff-summary"><div><small>Customer</small><strong>${escapeHtml(state.name || 'Not entered yet')}</strong><span>${state.phone ? escapeHtml(state.phone) + ' · ' + escapeHtml(state.email) : 'Details will appear after entry.'}</span></div><div><small>Repair</small><strong>${escapeHtml(state.service || 'Not selected yet')}</strong><span>${escapeHtml(state.device || 'Choose a device during check-in.')}</span></div></div><div class="form-actions"><button class="button button-secondary" type="button" data-back>Back to check-in</button><button class="button button-primary" type="button" data-continue>Continue with staff ${icon('arrow')}</button></div></div>`;
-    const returnToCheckIn = () => { state.step = state.handoffReturnStep || 'mode'; announce('Continue the check-in with staff.'); render(); };
+    setHeading('STAFF ASSISTANCE', 'A Team Member Is Helping');
+    screenView.innerHTML = `<div class="handoff-screen"><div class="handoff-icon">${icon('phone')}</div><h3>Review this check-in together.</h3><p class="screen-intro">Confirm the customer and repair details, then continue. Add any private staff notes in Portal after the request is received.</p><div class="handoff-summary"><div><small>Customer</small><strong>${escapeHtml(state.name || 'Not entered yet')}</strong><span>${state.phone ? escapeHtml(state.phone) + ' · ' + escapeHtml(state.email) : 'Details will appear after entry.'}</span></div><div><small>Repair</small><strong>${escapeHtml(state.service || 'Not selected yet')}</strong><span>${escapeHtml(state.device || 'Choose a device during check-in.')}</span></div></div><div class="form-actions"><button class="button button-secondary" type="button" data-back>Back to Check-In</button><button class="button button-primary" type="button" data-continue>Continue With Staff ${icon('arrow')}</button></div></div>`;
+    const returnToCheckIn = () => { if (state.submittedPayload && ['timeout','error'].includes(state.systemState)) { renderSystemState(state.systemState); return; } state.step = state.handoffReturnStep || 'mode'; announce('Continue the check-in with staff.'); render(); };
     screenView.querySelector('[data-continue]').addEventListener('click', returnToCheckIn);
     screenView.querySelector('[data-back]').addEventListener('click', returnToCheckIn);
   }
@@ -215,7 +217,7 @@
   async function intakePayload() {
     const names = state.name.split(/\s+/).filter(Boolean);
     const firstName = names.shift() || 'Customer';
-    const lastName = names.join(' ') || 'Customer';
+    const lastName = names.join(' ');
     const parts = localParts();
     const date = `${parts.year}-${parts.month}-${parts.day}`;
     const clockMinutes = Number(parts.hour) * 60 + Number(parts.minute);
@@ -234,10 +236,12 @@
     };
   }
 
-  async function createCheckIn() {
+  async function createCheckIn(generation = checkInGeneration) {
     if (demoMode) { await new Promise((resolve) => window.setTimeout(resolve, 700)); return { reference: `GC-DEMO-${Math.floor(1000 + Math.random() * 8999)}`, eta: 'Staff will confirm', demo: true }; }
     if (!window.supabaseClient?.functions) throw new Error('The kiosk connection is not configured. Please ask a team member for help.');
-    const body = await intakePayload();
+    const body = state.submittedPayload || await intakePayload();
+    if (generation !== checkInGeneration) throw Object.assign(new Error('Check-in restarted.'), { stale: true });
+    state.submittedPayload = Object.freeze({ ...body });
     const timeoutMs = Math.max(1000, Math.min(30000, Number(config.requestTimeoutMs) || 9000));
     let timeoutHandle;
     const timeout = new Promise((_, reject) => {
@@ -252,16 +256,30 @@
   }
 
   async function submitCheckIn() {
-    state.systemState = 'loading'; setConnection('Saving check-in…', 'loading'); renderLoading();
-    try { state.receipt = await createCheckIn(); state.systemState = 'ready'; setConnection(state.receipt.demo ? 'Demo ready' : 'Connected', 'ready'); state.step = 'done'; announce(state.receipt.demo ? 'Demo check-in complete. No request was sent.' : 'Check-in complete. Your queue receipt is ready.'); render(); }
-    catch (error) { state.systemState = error && error.name === 'AbortError' ? 'timeout' : 'error'; setConnection(state.systemState === 'timeout' ? 'Connection timed out' : 'Action needed', state.systemState); renderSystemState(state.systemState, error?.name === 'KioskWindowError' ? error.message : ''); }
+    if (checkInPending) return;
+    const generation = checkInGeneration; checkInPending = true;
+    state.systemState = 'loading'; setConnection('Saving Check-In.', 'loading'); renderLoading();
+    try {
+      const receipt = await createCheckIn(generation); if (generation !== checkInGeneration) return;
+      state.receipt = receipt; state.systemState = 'ready'; setConnection(receipt.demo ? 'Demo Ready' : 'Connected', 'ready'); state.step = 'done';
+      announce(receipt.demo ? 'Demo check-in complete. No request was sent.' : 'Check-in complete. Your queue receipt is ready.'); render();
+    } catch (error) {
+      if (generation !== checkInGeneration) return;
+      state.systemState = error && error.name === 'AbortError' ? 'timeout' : 'error';
+      setConnection(state.systemState === 'timeout' ? 'Connection Timed Out' : 'Action Needed', state.systemState);
+      renderSystemState(state.systemState, error?.name === 'KioskWindowError' ? error.message : '');
+    } finally { if (generation === checkInGeneration) checkInPending = false; }
   }
 
-  function renderLoading() { setHeading('SAVING CHECK-IN', 'One moment, please'); screenView.innerHTML = `<div class="system-state"><div class="loader-ring" aria-hidden="true"></div><h3>Sending your details securely…</h3><p class="screen-intro">Please keep this screen open. This usually takes a few seconds.</p></div>`; }
+  function renderLoading() { setHeading('SAVING CHECK-IN', 'One Moment, Please'); screenView.innerHTML = `<div class="system-state"><div class="loader-ring" aria-hidden="true"></div><h3>Sending your details securely…</h3><p class="screen-intro">Please keep this screen open. This usually takes a few seconds.</p></div>`; }
 
-  function renderSystemState(kind, message = '') { const timeout = kind === 'timeout'; setHeading(timeout ? 'CONNECTION TIMEOUT' : 'WE HIT A SNAG', timeout ? 'The connection is taking too long' : 'Your check-in was not sent'); screenView.innerHTML = `<div class="system-state error-state"><div class="state-symbol">${timeout ? '↻' : '!'}</div><h3>${timeout ? 'Nothing was lost.' : 'Let’s try that again.'}</h3><p class="screen-intro">${escapeHtml(message || (timeout ? 'The service desk did not respond in time. Check your connection or ask a team member to help.' : 'We couldn’t reach the service desk. Your details are still on this screen.'))}</p><div class="state-actions"><button class="button button-primary" type="button" data-retry>Try again</button><button class="button button-secondary" type="button" data-staff>Get staff assistance</button></div></div>`; screenView.querySelector('[data-retry]').addEventListener('click', submitCheckIn); screenView.querySelector('[data-staff]').addEventListener('click', () => dialog.showModal()); announce(timeout ? 'Connection timed out. Nothing was lost.' : 'The check-in could not be sent.'); focusMain(); }
+  function renderSystemState(kind, message = '') { const timeout = kind === 'timeout'; setHeading(timeout ? 'CONNECTION TIMEOUT' : 'WE HIT A SNAG', timeout ? 'The Connection Is Taking Too Long' : 'Check-In Needs Review'); screenView.innerHTML = `<div class="system-state error-state"><div class="state-symbol">${timeout ? '↻' : '!'}</div><h3>${timeout ? 'Nothing was lost.' : 'Let’s try that again.'}</h3><p class="screen-intro">${escapeHtml(message || (timeout ? 'The service desk did not respond in time. Check your connection or ask a team member to help.' : 'We could not confirm this check-in. Your details are kept on this screen. Ask a team member to check for your request before restarting.'))}</p><div class="state-actions"><button class="button button-primary" type="button" data-retry>Try Again</button><button class="button button-secondary" type="button" data-staff>Get Staff Assistance</button></div></div>`; screenView.querySelector('[data-retry]').addEventListener('click', submitCheckIn); screenView.querySelector('[data-staff]').addEventListener('click', () => dialog.showModal()); announce(timeout ? 'Connection timed out. Nothing was lost.' : 'The check-in could not be confirmed.'); focusMain(); }
 
-  function reset() { Object.assign(state, { step: 'mode', mode: '', name: '', phone: '', email: '', device: '', service: '', notes: '', consent: false, appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'mode' }); setConnection(demoMode ? 'Demo ready' : 'Ready to check in', 'ready'); render(); announce('Check-in restarted.'); }
+  function reset() {
+    checkInGeneration++; checkInPending = false;
+    Object.assign(state, { step: 'mode', mode: '', name: '', phone: '', email: '', device: '', service: '', notes: '', consent: false, appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'mode', clientRequestId: null, submittedPayload: null });
+    setConnection(demoMode ? 'Demo Ready' : 'Ready to Check In', 'ready'); render(); announce('Check-in restarted.');
+  }
 
   function updateClock() { $('#currentTime').textContent = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).format(new Date()); }
 

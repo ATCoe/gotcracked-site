@@ -92,7 +92,7 @@
   }
   menu?.addEventListener('click', () => setMenu(!nav?.classList.contains('open')));
   $$('#site-nav a').forEach(link => link.addEventListener('click', () => setMenu(false)));
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenu(false); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && nav?.classList.contains('open')) { setMenu(false); menu?.focus?.(); } });
   document.addEventListener('click', event => { if (nav?.classList.contains('open') && event.target instanceof Element && !event.target.closest('.site-header')) setMenu(false); });
   window.addEventListener('resize', () => { if (!window.matchMedia('(max-width: 980px)').matches) setMenu(false); });
 
@@ -120,6 +120,13 @@
 
   const bookingForm = $('#booking-form');
   if (bookingForm) {
+    const fieldError = field => field.closest('label')?.querySelector('.field-error') || (field.name === 'consent' ? $('.consent-error') : null);
+    $$('input,select,textarea', bookingForm).forEach(field => {
+      const error = fieldError(field); if (!error) return;
+      if (!error.id) error.id = `request-error-${field.name}`;
+      const describedBy = new Set((field.getAttribute?.('aria-describedby') || '').split(/\s+/).filter(Boolean));
+      describedBy.add(error.id); field.setAttribute?.('aria-describedby', [...describedBy].join(' '));
+    });
     let clientRequestId = crypto.randomUUID();
     bookingForm.elements.formStartedAt.value = String(Date.now());
     const serviceMode = bookingForm.elements.serviceMode;
@@ -160,10 +167,10 @@
     const showStep = step => {
       currentStep = Math.min(3, Math.max(1, step));
       if (currentStep === 3) updateReview();
-      const heading = $(`.form-step[data-step="${currentStep}"] h3`, bookingForm);
-      heading?.setAttribute?.('tabindex','-1'); heading?.focus?.({preventScroll:true});
       $$('.form-step', bookingForm).forEach(element => element.classList.toggle('active', Number(element.dataset.step) === currentStep));
       $$('.form-progress span', bookingForm).forEach((element, index) => element.classList.toggle('active', index < currentStep));
+      const heading = $(`.form-step[data-step="${currentStep}"] h3`, bookingForm);
+      heading?.setAttribute?.('tabindex','-1'); heading?.focus?.({preventScroll:true});
       $(`.form-step[data-step="${currentStep}"]`, bookingForm)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
     };
     const validateStep = step => {
@@ -172,7 +179,7 @@
         const ok = field.disabled || (field.type === 'checkbox' ? field.checked : field.checkValidity());
         field.setAttribute?.('aria-invalid', String(!ok));
         field.classList.toggle('invalid', !ok);
-        const error = field.closest('label')?.querySelector('.field-error') || (field.name === 'consent' ? $('.consent-error') : null);
+        const error = fieldError(field);
         if (error) error.textContent = ok ? '' : (field.type === 'email' ? 'Enter a valid email address.' : 'This field is required.');
         if (!ok) valid = false;
       });
@@ -208,13 +215,14 @@
         if (error || !data?.reference) throw new Error(await intakeFailure(error, data));
         const requestNumber = $('#request-number'); if (requestNumber) requestNumber.textContent = data.reference;
         $$('.form-step, .form-progress', bookingForm).forEach(element => { element.style.display = 'none'; });
-        $('.form-success', bookingForm)?.classList.add('active');
+        const success = $('.form-success', bookingForm);
+        success?.classList.add('active'); success?.setAttribute?.('tabindex','-1'); success?.focus?.({preventScroll:true});
         window.GotCrackedAuthorization?.receipt(data, payload);
         showToast(serviceMode.value === 'mail_in' ? 'Your mail-in request is awaiting approval. Do not ship yet.' : 'Your request is with the GotCracked team. We will contact you with next steps.');
       } catch (error) { const message = error?.message || 'Unable to submit. Please contact the shop.'; if (submitError) submitError.textContent = message; showToast(message); }
       finally { submit.disabled = false; submit.innerHTML = submitMarkup; }
     });
-    $('#new-request')?.addEventListener('click', () => { bookingForm.reset(); clientRequestId = crypto.randomUUID(); bookingForm.elements.formStartedAt.value = String(Date.now()); updateServiceMode(); $$('.invalid', bookingForm).forEach(field => field.classList.remove('invalid')); $$('.field-error', bookingForm).forEach(error => { error.textContent = ''; }); const submitError = $('.request-submit-error', bookingForm); if (submitError) submitError.textContent = ''; $('.form-success')?.classList.remove('active'); $$('.form-step, .form-progress', bookingForm).forEach(element => { element.style.display = ''; }); showStep(1); });
+    $('#new-request')?.addEventListener('click', () => { bookingForm.reset(); clientRequestId = crypto.randomUUID(); bookingForm.elements.formStartedAt.value = String(Date.now()); updateServiceMode(); $$('.invalid', bookingForm).forEach(field => field.classList.remove('invalid')); $$('[aria-invalid]', bookingForm).forEach(field => field.removeAttribute?.('aria-invalid')); $$('.field-error', bookingForm).forEach(error => { error.textContent = ''; }); const submitError = $('.request-submit-error', bookingForm); if (submitError) submitError.textContent = ''; $('.form-success')?.classList.remove('active'); $$('.form-step, .form-progress', bookingForm).forEach(element => { element.style.display = ''; }); showStep(1); });
   }
 
   const appointmentForm = $('#appointment-form');
@@ -240,7 +248,9 @@
           guidance.textContent = data.timingGuidance || 'Your requested window is recorded, but it is not held until the GotCracked team confirms it.';
           guidance.hidden = false;
         }
-        $('.form-step', appointmentForm).style.display = 'none'; $('.form-success', appointmentForm).classList.add('active');
+        $('.form-step', appointmentForm).style.display = 'none';
+        const success = $('.form-success', appointmentForm);
+        success.classList.add('active'); success.setAttribute?.('tabindex','-1'); success.focus?.({preventScroll:true});
       } catch (error) { if (errorOutput) errorOutput.textContent = error.message || 'Unable to request the appointment.'; }
       finally { button.disabled = false; button.innerHTML = buttonMarkup; }
     });

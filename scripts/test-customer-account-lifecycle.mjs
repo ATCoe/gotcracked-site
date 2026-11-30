@@ -19,9 +19,10 @@ class Element{
 async function harness({signedIn=true,search='',initialProfileGate=null}={}){
  const elements=new Map(),cards=new Map(),documentHandlers=new Map(),timers=new Map(),calls=[],toasts=[],redirects=[],cookieEvents=[];let timerId=0,cookie='initial-cookie';
  const element=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
- for(const id of ['account-auth','account-dashboard','account-signout','account-session-actions','lookup-step','verify-step','lookup-form','verify-form','customer-code','customer-identifier','verify-channel','verify-instructions','verify-back','resend-code','refresh-account','account-dialog','account-dialog-content','account-toast','active-repairs','repair-history','account-metrics','customer-greeting','customer-subtitle'])element(id);
+ for(const id of ['account-auth','account-dashboard','account-signout','account-session-actions','lookup-step','verify-step','lookup-form','verify-form','customer-code','customer-identifier','verify-channel','verify-instructions','verify-back','resend-code','refresh-account','retry-account-refresh','account-refresh-status','account-refresh-message','account-dialog','account-dialog-content','account-toast','active-repairs','repair-history','account-metrics','customer-greeting','customer-subtitle'])element(id);
  for(const id of ['lookup-form','verify-form']){element(id).submit=new Element();element(id).status=new Element();}
  element('verify-step').hidden=true;element('account-signout').parentElement=element('account-session-actions');element('account-session-actions').parentElement=element('main');element('account-dashboard').parentElement=element('main');
+ element('account-refresh-status').hidden=true;
  for(const id of ['active-repairs','repair-history'])element(id).onMarkup=markup=>{
   const list=[];for(const match of markup.matchAll(/<article class="repair-card" data-ticket-id="([^"]+)">([\s\S]*?)<\/article>/g)){
    const card=new Element();card.dataset.ticketId=match[1];card.status=new Element();card.buttons=[];
@@ -91,4 +92,36 @@ await check('New Lookup Supersedes A Pending Old Profile Before New Verification
  gate.resolve({status:200,data:{customer:{firstName:'Old'},repairs:[repair]},cookie:'old-account-cookie'});await newLookup;await flush();assert.equal(h.element('customer-greeting').textContent,'');assert.equal(h.element('account-dashboard').hidden,true);assert.equal(h.element('verify-step').hidden,false);assert.equal(h.api.getChallenge(),'synthetic-challenge');
  h.handlers.set('verify_code',async()=>({status:200,data:{ok:true},cookie:'new-account-cookie'}));h.handlers.set('profile',async()=>({status:200,data:{customer:{firstName:'New'},repairs:[repair]}}));h.element('customer-code').value='123456';await h.submit('verify-form');assert.equal(h.getCookie(),'new-account-cookie');assert.equal(h.element('customer-greeting').textContent,'Hi, New.');assert.equal(h.element('account-dashboard').hidden,false);assert.equal(h.calls.filter(r=>r.action==='request_code').length,1);assert.equal(h.calls.filter(r=>r.action==='verify_code').length,1);
 });
+await check('Transient503RetainsVerifiedRecordsAndAccessibleRetry',async()=>{
+ const h=await harness(),previous=h.api.getBundle(),markup=h.element('active-repairs').innerHTML;
+ h.handlers.set('profile',async()=>({status:503,data:{error:'Synthetic Service Interruption'}}));await h.action('refresh-account');
+ assert.equal(h.api.getBundle(),previous);assert.equal(h.element('account-dashboard').hidden,false);assert.equal(h.element('account-auth').hidden,true);assert.equal(h.element('active-repairs').innerHTML,markup);
+ assert.equal(h.element('account-refresh-status').hidden,false);assert.match(h.element('account-refresh-message').textContent,/last loaded repair details.*still shown/i);assert.equal(h.element('refresh-account').disabled,false);
+ h.handlers.set('profile',async()=>({status:200,data:{customer:{firstName:'Updated'},repairs:[repair]}}));await h.action('retry-account-refresh');
+ assert.equal(h.element('account-refresh-status').hidden,true);assert.equal(h.element('customer-greeting').textContent,'Hi, Updated.');assert.equal(h.element('retry-account-refresh').disabled,false);
+});
+for(const status of [401,403])await check('Profile'+status+'ClearsPrivateRecordsAndSessionView',async()=>{
+ const h=await harness();h.handlers.set('profile',async()=>({status,data:{error:'Synthetic Authentication Failure'}}));assert.equal(await h.api.loadProfile({quiet:true}),false);
+ assert.equal(h.api.getBundle(),null);assert.equal(h.element('account-dashboard').hidden,true);assert.equal(h.element('active-repairs').textContent,'');assert.equal(h.element('customer-greeting').textContent,'');assert.equal(h.element('account-refresh-status').hidden,true);assert.match(h.element('lookup-form').status.textContent,/Sign in again/);
+});
+await check('OlderProfileSuccessCannotRestoreRecordsAfterNew401',async()=>{
+ const h=await harness(),gate=deferred();h.handlers.set('profile',()=>gate.promise);const older=h.api.loadProfile({quiet:true});await flush();
+ h.handlers.set('profile',async()=>({status:401,data:{error:'Expired'}}));await h.api.loadProfile({quiet:true});gate.resolve({status:200,data:{customer:{firstName:'Obsolete'},repairs:[repair]}});await older;
+ assert.equal(h.api.getBundle(),null);assert.equal(h.element('account-dashboard').hidden,true);assert.equal(h.element('customer-greeting').textContent,'');
+});
+await check('OlderProfileSuccessCannotOverwriteNewerVerifiedData',async()=>{
+ const h=await harness(),gate=deferred();h.handlers.set('profile',()=>gate.promise);const older=h.api.loadProfile({quiet:true});await flush();
+ h.handlers.set('profile',async()=>({status:200,data:{customer:{firstName:'Newest'},repairs:[repair]}}));await h.api.loadProfile({quiet:true});gate.resolve({status:200,data:{customer:{firstName:'Obsolete'},repairs:[repair]}});await older;
+ assert.equal(h.element('customer-greeting').textContent,'Hi, Newest.');assert.equal(h.element('account-dashboard').hidden,false);
+});
+await check('Old503DoesNotRestoreDashboardDuringNewIdentityLookup',async()=>{
+ const h=await harness(),gate=deferred();h.handlers.set('profile',()=>gate.promise);const older=h.api.loadProfile({quiet:true});await flush();h.element('customer-identifier').value='new-person@example.invalid';const lookup=h.submit('lookup-form');await flush();
+ gate.resolve({status:503,data:{error:'Obsolete Service Failure'}});await Promise.all([older,lookup]);assert.equal(h.api.getBundle(),null);assert.equal(h.element('account-dashboard').hidden,true);assert.equal(h.element('account-refresh-status').hidden,true);assert.equal(h.element('verify-step').hidden,false);
+});
+await check('Initial503CannotRevealUnverifiedRecords',async()=>{
+ const gate=deferred(),h=await harness({signedIn:false,initialProfileGate:gate});gate.resolve({status:503,data:{error:'Unavailable'}});await flush();
+ assert.equal(h.api.getBundle(),null);assert.equal(h.element('account-dashboard').hidden,true);assert.equal(h.element('account-refresh-status').hidden,true);
+});
+assert.match(html,/<div(?=[^>]*id="account-refresh-status")(?=[^>]*role="status")(?=[^>]*aria-live="polite")(?=[^>]*hidden)[^>]*>/);
+assert.match(html,/<button(?=[^>]*id="retry-account-refresh")(?=[^>]*type="button")[^>]*>/);
 console.log(JSON.stringify({ok:true,scenarios:checks,source:'Candidate Actual Account Module And HTML',network:'Synthetic Fetch Only',liveMessages:0,livePayments:0}));
