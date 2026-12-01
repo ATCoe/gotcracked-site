@@ -4,11 +4,12 @@
  * function owns validation, rate limiting, staff notifications, and the
  * shared Portal records. No secret belongs in this file.
  *
- * A deployed kiosk needs the parent site's public Supabase client, loaded in
- * index.html. `?demo=1` is intentionally the only way to enable a local,
+ * The kiosk uses a small public-only transport. `?demo=1` enables a local,
  * non-persistent QA receipt.
  */
 window.GOTCRACKED_KIOSK_CONFIG = window.GOTCRACKED_KIOSK_CONFIG || {
+  apiUrl: 'https://uvpmmbioerejeyybfntb.supabase.co',
+  publicApiKey: 'sb_publishable_CmcUD2ze8lhj4HvlMfoYiQ_DGG_xabb',
   intakeFunction: 'public-intake',
   requestTimeoutMs: 9000,
   timezone: 'America/New_York'

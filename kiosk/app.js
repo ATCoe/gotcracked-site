@@ -82,7 +82,7 @@
           <span class="choice-icon">${icon('calendar')}</span><span class="choice-copy"><strong>I have an appointment</strong><small>Check in for a scheduled repair or drop-off.</small></span><span class="choice-arrow">${icon('arrow')}</span>
         </button>
         <button class="choice-card" type="button" data-mode="walk-in">
-          <span class="choice-icon">${icon('walk')}</span><span class="choice-copy"><strong>I’m walking in</strong><small>Tell us what you need and we’ll add you to the queue.</small></span><span class="choice-arrow">${icon('arrow')}</span>
+          <span class="choice-icon">${icon('walk')}</span><span class="choice-copy"><strong>I’m Dropping Off A Device</strong><small>Tell us what you need and we’ll add you to the queue.</small></span><span class="choice-arrow">${icon('arrow')}</span>
         </button>
       </div>
       <div class="assurance-strip"><span class="assurance-icon">${icon('shield')}</span><span><strong>Your information stays private.</strong> We only use it to manage this repair.</span></div>`;
@@ -171,6 +171,7 @@
   }
 
   function render() {
+    liveRegion.textContent='';
     if (state.step === 'mode') renderMode(); else if (state.step === 'customer') renderCustomer(); else if (state.step === 'device') renderDevice(); else if (state.step === 'details') renderDetails(); else if (state.step === 'done') renderDone(); else if (state.step === 'handoff') renderHandoff();
     updateProgress();
     if (state.step !== 'mode') focusMain();

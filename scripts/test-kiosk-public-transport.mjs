@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const calls=[],window={};let ok=true;
+vm.runInNewContext(read('kiosk/config.js')+read('kiosk/transport.js'),{window,AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{calls.push({url,options});return{ok,json:async()=>ok?{reference:'FIXTURE'}:{error:'Review The Phone Number.'}};}});
+let response=await window.supabaseClient.functions.invoke('public-intake',{body:{clientRequestId:'same-request',firstName:'Synthetic'}});
+assert.equal(response.data.reference,'FIXTURE');assert.equal(calls[0].options.credentials,'omit');assert.equal(calls[0].options.headers.Authorization,undefined);assert.equal(JSON.parse(calls[0].options.body).clientRequestId,'same-request');
+await window.supabaseClient.functions.invoke('public-media',{method:'GET'});assert.equal(calls[1].options.body,undefined);
+ok=false;response=await window.supabaseClient.functions.invoke('public-intake',{body:{}});assert.equal(response.error.message,'Review The Phone Number.');
+await assert.rejects(window.supabaseClient.functions.invoke('private-kiosk-download'),/Unavailable/);assert.equal(calls.length,3);
+const html=read('kiosk/index.html');assert.doesNotMatch(html,/cdn\.jsdelivr|src="\.\.\/supabase\.js/);assert.match(html,/transport\.js/);
+console.log('PASS public kiosk transport: same idempotency key, no session/cookies, precise validation errors, public endpoints only and no blocking SDK CDN. Mock fetch only.');
