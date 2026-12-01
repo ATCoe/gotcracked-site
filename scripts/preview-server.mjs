@@ -17,4 +17,4 @@ http.createServer((req,res)=>{
  if(!fs.existsSync(file)){res.writeHead(404);return res.end('Page Not Found');}
  res.writeHead(200,{'Content-Type':types[ext],'Cache-Control':'no-store'});
  if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);
-}).listen(Number(process.env.PORT||4173),'0.0.0.0',()=>console.log('GotCracked local preview ready.'));
+}).listen(Number(process.env.PORT||4173),process.env.HOST||'127.0.0.1',()=>console.log('GotCracked local preview ready.'));

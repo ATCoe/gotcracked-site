@@ -4,19 +4,21 @@
   const config = window.GOTCRACKED_KIOSK_CONFIG || {};
   const debugMode = new URLSearchParams(window.location.search).has('debug');
   const steps = ['mode', 'customer', 'device', 'details', 'done'];
-  const serviceOptions = [
-    ['Screen Repair', 'Cracked glass, display, or touch issues', '▧'],
-    ['Battery Replacement', 'Short battery life or swelling', '◒'],
-    ['Charge Port Cleaning', 'Clear lint and debris safely', '⌁'],
-    ['Diagnostics', 'Not sure what is wrong?', '⌕'],
-    ['Computer Tune-Up', 'Slow, noisy, or unstable computer', '⌘'],
-    ['Data Recovery', 'Help retrieving important files', '◫']
-  ];
-  const deviceOptions = ['iPhone / phone', 'iPad / tablet', 'Mac / laptop', 'PC / desktop', 'Game console', 'Other device'];
+  const deviceOptions = ['Phone','Tablet','Laptop','Desktop','Console','Other'];
+  const brandOptions = {Phone:['Apple','Samsung','Google','Motorola','OnePlus','Nothing','Sony'],Tablet:['Apple','Samsung','Amazon','Lenovo','Microsoft','Google','ONN'],Laptop:['Apple','Dell','HP','Lenovo','ASUS','Acer','Microsoft','MSI'],Desktop:['Custom PC','Dell','HP','Lenovo','Apple','ASUS','Acer'],Console:['Sony','Microsoft','Nintendo'],Other:[]};
+  const repairOptions = {
+    Phone:['Screen Repair','Battery Repair','Charging Port Repair','Back Glass Repair','Camera Repair','Speaker Repair','Phone Cleaning','Data Recovery','Diagnostics'],
+    Tablet:['Screen Repair','Battery Repair','Charging Port Repair','Data Recovery','Diagnostics'],
+    Laptop:['Screen Repair','Battery Repair','Charging Port Repair','Keyboard Repair','Computer Tune-Up','Virus Removal','Data Recovery','Diagnostics'],
+    Desktop:['Computer Tune-Up','Virus Removal','Power Issue','Upgrade','Data Recovery','Diagnostics'],
+    Console:['HDMI Port Repair','Charging Port Repair','Joystick Drift Repair','Game Console Cleaning','Disc Reader Repair','Diagnostics'],
+    Other:['Diagnostics','Other Repair']
+  };
+  let deviceCatalog = window.GOTCRACKED_KIOSK_MODELS || [];
 
   const state = {
     step: 'mode', mode: '', name: '', phone: '', email: '', device: '', service: '', notes: '', consent: false,
-    appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'mode', clientRequestId: null, submittedPayload: null
+    category: 'Phone', brand: '', model: '', customBrand: '', customModel: '', preferredContact: 'Text', appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'mode', clientRequestId: null, submittedPayload: null
   };
 
   let checkInGeneration = 0, checkInPending = false;
@@ -93,62 +95,59 @@
   }
 
   function renderCustomer() {
-    setHeading('STEP 2 OF 4', 'Tell Us Who You Are');
-    screenView.innerHTML = `
-      <p class="screen-intro">We’ll use this to connect you with your repair and contact you when it’s ready.</p>
-      <form class="kiosk-form" id="customerForm" novalidate>
-        <div class="form-grid">
-          <label class="field"><span>Full Name <b aria-hidden="true">*</b></span><input name="name" autocomplete="name" required placeholder="e.g. Alex Morgan" value="${escapeHtml(state.name)}" /></label>
-          <label class="field"><span>Mobile Number <b aria-hidden="true">*</b></span><input name="phone" autocomplete="tel" inputmode="tel" required placeholder="e.g. (540) 555-0123" value="${escapeHtml(state.phone)}" /></label>
-          <label class="field"><span>Email <b aria-hidden="true">*</b></span><input name="email" autocomplete="email" inputmode="email" type="email" required placeholder="e.g. alex@example.com" value="${escapeHtml(state.email)}" /></label>
-        </div>
-        ${state.mode === 'appointment' ? '<label class="field"><span>Appointment Reference <small>(optional)</small></span><input name="appointment" autocomplete="off" placeholder="e.g. GC-1042" value="' + escapeHtml(state.appointment) + '" /></label>' : ''}
-        <div class="form-note"><span class="note-dot" aria-hidden="true"></span><span>A confirmation will appear on screen. Please keep your phone nearby for updates.</span></div>
-        <div class="form-actions"><button class="button button-secondary" type="button" data-back>${icon('back')} Back</button><button class="button button-primary" type="submit">Continue ${icon('arrow')}</button></div>
-      </form>`;
-    $('#customerForm').addEventListener('submit', (event) => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      state.name = String(form.get('name') || '').trim(); state.phone = String(form.get('phone') || '').trim(); state.email = String(form.get('email') || '').trim(); state.appointment = String(form.get('appointment') || '').trim();
-      if (!state.name || !state.phone || !state.email || !/^\S+@\S+\.\S+$/.test(state.email)) return showInlineError('Add your name, mobile number, and a valid email address.');
-      state.step = 'device'; announce('Details saved.'); render();
-    });
-    bindBack();
+    setHeading('STEP 2 OF 4', 'Your Contact Details');
+    screenView.innerHTML = `<p class="screen-intro">Your name and phone number are all we need to begin.</p><form class="kiosk-form" id="customerForm" novalidate autocomplete="off"><div class="form-grid">
+      <label class="field"><span>Full Name</span><input name="name" autocomplete="off" maxlength="160" required value="${escapeHtml(state.name)}" /></label>
+      <label class="field"><span>Phone Number</span><input name="phone" type="tel" inputmode="tel" autocomplete="off" maxlength="40" required value="${escapeHtml(state.phone)}" /></label>
+      <label class="field"><span>Preferred Contact</span><select name="preferredContact">${['Text','Call','Email'].map(value=>'<option value="'+value+'" '+(state.preferredContact===value?'selected':'')+'>'+({Text:'Text Message',Call:'Phone Call',Email:'Email'}[value])+'</option>').join('')}</select></label>
+      <label class="field"><span>Email <small>(Optional Unless You Choose Email)</small></span><input name="email" autocomplete="off" inputmode="email" type="email" maxlength="160" value="${escapeHtml(state.email)}" /></label>
+      </div>${state.mode==='appointment'?'<label class="field"><span>Appointment Reference (Optional)</span><input name="appointment" maxlength="80" value="'+escapeHtml(state.appointment)+'" /></label>':''}
+      <div class="form-actions"><button class="button button-secondary" type="button" data-back>Back</button><button class="button button-primary" type="submit">Continue</button></div></form>`;
+    const form=$('#customerForm');
+    form.addEventListener('input',event=>{if(event.target.name in state)state[event.target.name]=event.target.value;});
+    form.addEventListener('change',event=>{if(event.target.name in state)state[event.target.name]=event.target.value;form.elements.email.required=state.preferredContact==='Email';});
+    form.elements.email.required=state.preferredContact==='Email';
+    form.addEventListener('submit',event=>{
+      event.preventDefault();for(const name of ['name','phone','email','appointment','preferredContact'])if(form.elements[name])state[name]=form.elements[name].value.trim();
+      const digits=state.phone.replace(/\D/g,'');
+      if(!state.name||digits.length<7||digits.length>15)return showInlineError('Enter your name and a valid phone number.');
+      if((state.email||state.preferredContact==='Email')&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email))return showInlineError('Enter a valid email address, or choose Text Message or Phone Call.');
+      state.step='device';render();
+    });bindBack();
   }
 
+  function optionList(values,selected,prompt){return '<option value="">'+prompt+'</option>'+values.map(value=>'<option value="'+escapeHtml(value)+'" '+(value===selected?'selected':'')+'>'+escapeHtml(value)+'</option>').join('');}
   function renderDevice() {
-    setHeading('STEP 3 OF 4', 'What Are We Working On?');
-    screenView.innerHTML = `
-      <p class="screen-intro">Pick a device, then choose the service that feels closest. We’ll confirm the details together.</p>
-      <form class="kiosk-form" id="deviceForm" novalidate>
-        <fieldset class="option-fieldset"><legend>Device <b aria-hidden="true">*</b></legend><div class="pill-grid">${deviceOptions.map((item) => `<button class="pill-option${state.device === item ? ' selected' : ''}" type="button" data-device="${escapeHtml(item)}" aria-pressed="${state.device === item}">${escapeHtml(item)}</button>`).join('')}</div></fieldset>
-        <fieldset class="option-fieldset"><legend>Service <b aria-hidden="true">*</b></legend><div class="service-grid">${serviceOptions.map(([title, copy, glyph]) => `<button class="service-option${state.service === title ? ' selected' : ''}" type="button" data-service="${escapeHtml(title)}" aria-pressed="${state.service === title}"><span class="service-glyph" aria-hidden="true">${glyph}</span><span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(copy)}</small></span></button>`).join('')}</div></fieldset>
-        <div class="form-actions"><button class="button button-secondary" type="button" data-back>${icon('back')} Back</button><button class="button button-primary" type="submit">Continue ${icon('arrow')}</button></div>
-      </form>`;
-    screenView.querySelectorAll('[data-device]').forEach((button) => button.addEventListener('click', () => { state.device = button.dataset.device; selectOption(button, '[data-device]'); }));
-    screenView.querySelectorAll('[data-service]').forEach((button) => button.addEventListener('click', () => { state.service = button.dataset.service; selectOption(button, '[data-service]'); }));
-    $('#deviceForm').addEventListener('submit', (event) => { event.preventDefault(); if (!state.device || !state.service) return showInlineError('Choose a device and a service to continue.'); state.step = 'details'; announce('Device and service saved.'); render(); });
-    bindBack();
-  }
-
-  function selectOption(selected, selector) {
-    screenView.querySelectorAll(selector).forEach((button) => { const isSelected = button === selected; button.classList.toggle('selected', isSelected); button.setAttribute('aria-pressed', String(isSelected)); });
+    setHeading('STEP 3 OF 4', 'Your Device & Repair');
+    const brands=[...new Set([...(brandOptions[state.category]||[]),...deviceCatalog.filter(row=>row.category===state.category).map(row=>row.brand).filter(Boolean)])];
+    const models=[...new Set(deviceCatalog.filter(row=>row.category===state.category&&row.brand===state.brand).map(row=>row.name))];
+    screenView.innerHTML=`<p class="screen-intro">Choose from the dropdowns. If you are unsure, choose Not Listed / Not Sure.</p><form class="kiosk-form" id="deviceForm" novalidate><div class="form-grid">
+      <label class="field"><span>Device Type</span><select name="category" required>${optionList(deviceOptions,state.category,'Choose Device Type')}</select></label>
+      <label class="field"><span>Brand</span><select name="brand" required>${optionList([...brands,'Not Listed / Not Sure'],state.brand,'Choose Brand')}</select></label>
+      ${state.brand==='Not Listed / Not Sure'?'<label class="field"><span>Other Brand (Optional)</span><input name="customBrand" maxlength="80" value="'+escapeHtml(state.customBrand)+'" /></label>':''}
+      <label class="field"><span>Model</span><select name="model" required>${optionList([...models,'Not Listed / Not Sure'],state.model,'Choose Model')}</select></label>
+      ${state.model==='Not Listed / Not Sure'?'<label class="field"><span>Other Model (Optional)</span><input name="customModel" maxlength="120" value="'+escapeHtml(state.customModel)+'" /></label>':''}
+      <label class="field"><span>Repair Needed</span><select name="service" required>${optionList([...(repairOptions[state.category]||repairOptions.Other),'Not Sure / Ask Our Team'],state.service,'Choose Repair')}</select></label>
+      </div><div class="form-actions"><button class="button button-secondary" type="button" data-back>Back</button><button class="button button-primary" type="submit">Continue</button></div></form>`;
+    const form=$('#deviceForm');
+    form.addEventListener('input',event=>{if(event.target.name in state)state[event.target.name]=event.target.value;});
+    form.addEventListener('change',event=>{const name=event.target.name;state[name]=event.target.value;if(name==='category'){state.brand='';state.model='';state.customBrand='';state.customModel='';state.service='';renderDevice();}else if(name==='brand'){state.model='';state.customModel='';state.customBrand='';renderDevice();}else if(name==='model')renderDevice();});
+    form.addEventListener('submit',event=>{event.preventDefault();for(const name of ['category','brand','model','customBrand','customModel','service'])if(form.elements[name])state[name]=form.elements[name].value.trim();if(!state.category||!state.brand||!state.model||!state.service)return showInlineError('Choose Device Type, Brand, Model, and Repair Needed.');
+      const brand=state.brand==='Not Listed / Not Sure'?state.customBrand:state.brand,model=state.model==='Not Listed / Not Sure'?(state.customModel||'Model Not Sure'):state.model;state.device=[brand,model].filter(Boolean).join(' ');state.step='details';render();});bindBack();
   }
 
   function renderDetails() {
-    setHeading('STEP 4 OF 4', 'A Couple of Final Details');
-    screenView.innerHTML = `
-      <p class="screen-intro">Add anything that will help our technicians understand the issue before they take a closer look.</p>
-      <form class="kiosk-form" id="detailsForm" novalidate>
-        <label class="field"><span>What’s happening? <small>(optional)</small></span><textarea name="notes" rows="4" placeholder="Tell us what you noticed…">${escapeHtml(state.notes)}</textarea></label>
-        <label class="consent-row"><input type="checkbox" name="consent" ${state.consent ? 'checked' : ''} required /><span class="custom-check" aria-hidden="true">${icon('check')}</span><span>I agree to GotCracked using these details to manage my repair. <b aria-hidden="true">*</b></span></label>
-        <details class="privacy-details"><summary>Read the Privacy Notice</summary><p>We use your contact details to identify this repair, provide service updates, and help our team assist you. Access is limited to repair operations. Ask a team member if you need your information corrected or removed.</p></details>
-        <div class="review-card"><span class="review-check">${icon('check')}</span><div><strong>${escapeHtml(state.service)}</strong><span>${escapeHtml(state.device)} · ${state.mode === 'appointment' ? 'Appointment' : 'Walk-in'}</span></div><button type="button" class="text-button" data-edit-device>Edit</button></div>
-        <div class="form-actions"><button class="button button-secondary" type="button" data-back>${icon('back')} Back</button><button class="button button-primary" type="submit">Check Me In ${icon('arrow')}</button></div>
-      </form>`;
-    $('#detailsForm').addEventListener('submit', (event) => { event.preventDefault(); const form = new FormData(event.currentTarget); state.notes = String(form.get('notes') || '').trim(); state.consent = form.get('consent') === 'on'; if (!state.consent) return showInlineError('Please agree to the privacy notice before checking in.'); submitCheckIn(); });
-    screenView.querySelector('[data-edit-device]').addEventListener('click', () => { state.step = 'device'; render(); });
-    bindBack();
+    setHeading('STEP 4 OF 4', 'Ready To Check In');
+    screenView.innerHTML=`<form class="kiosk-form" id="detailsForm" novalidate>
+      <div class="review-card"><div><strong>${escapeHtml(state.name)}</strong><span>${escapeHtml(state.phone)} · ${escapeHtml(state.preferredContact)}</span></div><button type="button" class="text-button" data-edit-customer>Edit Contact</button></div>
+      <div class="review-card"><div><strong>${escapeHtml(state.device)}</strong><span>${escapeHtml(state.service)}</span></div><button type="button" class="text-button" data-edit-device>Edit Device</button></div>
+      <label class="field"><span>Anything Else? <small>(Optional)</small></span><textarea name="notes" maxlength="800" rows="3" placeholder="Tell us what happened or what you noticed.">${escapeHtml(state.notes)}</textarea></label>
+      <p class="form-note">Choosing Check Me In sends these details to the GotCracked team and lets us contact you about this repair. Our team will confirm the repair and price with you.</p>
+      <details class="privacy-details"><summary>Privacy Notice</summary><p>These details are used for your repair. This tablet clears the screen for the next customer after check-in.</p></details>
+      <div class="form-actions"><button class="button button-secondary" type="button" data-back>Back</button><button class="button button-primary" type="submit">Check Me In</button></div></form>`;
+    $('#detailsForm').addEventListener('input',event=>{if(event.target.name==='notes')state.notes=event.target.value;});
+    $('#detailsForm').addEventListener('submit',event=>{event.preventDefault();state.notes=String(new FormData(event.currentTarget).get('notes')||'').trim();state.consent=true;submitCheckIn();});
+    screenView.querySelector('[data-edit-device]').addEventListener('click',()=>{state.step='device';render();});screenView.querySelector('[data-edit-customer]').addEventListener('click',()=>{state.step='customer';render();});bindBack();
   }
 
   function renderDone() {
@@ -190,50 +189,10 @@
 
   function setConnection(label, kind) { const el = $('#connectionState'); el.textContent = label; el.dataset.state = kind || 'ready'; }
 
-  function localParts() {
-    const values = new Intl.DateTimeFormat('en-US', { timeZone: config.timezone || 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
-    return Object.fromEntries(values.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
-  }
-
-  async function currentStoreHours() {
-    const fallback = window.GOTCRACKED_KIOSK_SCHEDULE.DEFAULT_HOURS;
-    let timeoutHandle;
-    try {
-      const response = await Promise.race([
-        window.supabaseClient.functions.invoke('public-media', { method: 'GET' }),
-        new Promise(resolve => { timeoutHandle = window.setTimeout(() => resolve(null), 2500); })
-      ]);
-      if (!response) return fallback;
-      const { data, error } = response;
-      if (!error && data?.settings?.store_hours && typeof data.settings.store_hours === 'object') return data.settings.store_hours;
-    } catch (error) {
-      console.warn('Kiosk could not load live shop hours; using published default hours.', error);
-    } finally {
-      window.clearTimeout(timeoutHandle);
-    }
-    return fallback;
-  }
-
   async function intakePayload() {
-    const names = state.name.split(/\s+/).filter(Boolean);
-    const firstName = names.shift() || 'Customer';
-    const lastName = names.join(' ');
-    const parts = localParts();
-    const date = `${parts.year}-${parts.month}-${parts.day}`;
-    const clockMinutes = Number(parts.hour) * 60 + Number(parts.minute);
-    const time = window.GOTCRACKED_KIOSK_SCHEDULE.bookingWindow(date, clockMinutes, await currentStoreHours());
-    if (!time) {
-      const error = new Error('The shop is currently closed for check-ins. Please ask a team member for help or request a future visit.');
-      error.name = 'KioskWindowError';
-      throw error;
-    }
-    const issue = [state.service, state.notes ? `Customer notes: ${state.notes}` : '', state.appointment ? `Appointment reference: ${state.appointment}` : ''].filter(Boolean).join('\n\n');
-    return {
-      companyWebsite: '', formStartedAt: String(Date.now() - 3000), clientRequestId: state.clientRequestId || (state.clientRequestId = crypto.randomUUID()), serviceMode: 'walk_in',
-      deviceType: state.device, model: state.device, issue, firstName, lastName,
-      phone: state.phone, email: state.email, preferredContact: 'Call', timing: 'Submitted from the self-service check-in kiosk.',
-      date, time, consent: 'on', source: 'gotcracked-kiosk'
-    };
+    const names=state.name.split(/\s+/).filter(Boolean),firstName=names.shift()||'Customer',lastName=names.join(' ');
+    const issue=[state.service,state.notes?'Customer notes: '+state.notes:'',state.appointment?'Appointment reference: '+state.appointment:''].filter(Boolean).join('\n\n');
+    return {companyWebsite:'',formStartedAt:String(Date.now()-3000),clientRequestId:state.clientRequestId||(state.clientRequestId=crypto.randomUUID()),serviceMode:'drop_off',deviceType:state.category||state.device,model:state.device,repairType:state.service,issue,firstName,lastName,phone:state.phone,email:state.email,preferredContact:state.preferredContact||'Text',timing:'Customer is at the shop. Staff review is next.',consent:'on',source:'gotcracked-kiosk'};
   }
 
   async function createCheckIn(generation = checkInGeneration) {
@@ -267,7 +226,7 @@
       if (generation !== checkInGeneration) return;
       state.systemState = error && error.name === 'AbortError' ? 'timeout' : 'error';
       setConnection(state.systemState === 'timeout' ? 'Connection Timed Out' : 'Action Needed', state.systemState);
-      renderSystemState(state.systemState, error?.name === 'KioskWindowError' ? error.message : '');
+      renderSystemState(state.systemState);
     } finally { if (generation === checkInGeneration) checkInPending = false; }
   }
 
@@ -294,6 +253,10 @@
   reducedMotion.addEventListener?.('change', () => document.documentElement.dataset.reducedMotion = String(reducedMotion.matches));
   document.documentElement.dataset.reducedMotion = String(reducedMotion.matches);
   setConnection(demoMode ? 'Demo ready' : (window.supabaseClient?.functions ? 'Ready to check in' : 'Connection needed'), window.supabaseClient?.functions || demoMode ? 'ready' : 'error');
-  updateClock(); window.setInterval(updateClock, 30000); render();
+  let lastActivity=Date.now(),successAt=0;
+  const active=()=>{lastActivity=Date.now();};document.addEventListener('pointerdown',active);document.addEventListener('keydown',active);
+  window.setInterval(()=>{if(state.step==='done'){if(!successAt)successAt=Date.now();if(Date.now()-successAt>20000){successAt=0;reset();}}else{successAt=0;if(state.step!=='mode'&&!checkInPending&&!state.submittedPayload&&Date.now()-lastActivity>180000)reset();}},1000);
+  async function loadDeviceCatalog(){let timer;const controller=new AbortController();try{timer=window.setTimeout(()=>controller.abort(),5000);const client=window.supabaseClient;if(!client?.supabaseUrl||!client.supabaseKey)return;const response=await fetch(client.supabaseUrl+'/functions/v1/public-media?catalog=devices',{headers:{apikey:client.supabaseKey},signal:controller.signal});const data=await response.json();if(response.ok&&Array.isArray(data.models)&&data.models.length)deviceCatalog=data.models.filter(row=>row&&typeof row.name==='string'&&deviceOptions.includes(row.category));}catch{}finally{window.clearTimeout(timer);}}
+  void loadDeviceCatalog();updateClock();window.setInterval(updateClock,30000);render();
 })();
 
