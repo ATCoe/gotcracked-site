@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+const source=fs.readFileSync(new URL('../kiosk/app.js',import.meta.url),'utf8');
+const start=source.indexOf('  function requestReset()'),end=source.indexOf('  function updateClock()',start);
+let resets=0,announcements=0,recovery=0;
+const state={step:'device',submittedPayload:null},context={state,checkInPending:true,reset:()=>resets++,announce:()=>announcements++,renderSystemState:()=>recovery++};
+vm.createContext(context);vm.runInContext(source.slice(start,end)+'\nthis.restart=requestReset;',context);
+context.restart();assert.equal(resets,0,'Tap on logo or Restart cannot discard a request during saving');assert.equal(announcements,1);
+context.checkInPending=false;state.submittedPayload=Object.freeze({clientRequestId:'same-request'});context.restart();assert.equal(resets,0,'Uncertain result must recover its original request before a new check-in');assert.equal(recovery,1);assert.equal(state.submittedPayload.clientRequestId,'same-request');
+state.step='done';context.restart();assert.equal(resets,1,'Confirmed check-in may return to a blank form');state.step='customer';state.submittedPayload=null;context.restart();assert.equal(resets,2,'Unsubmitted drafts may restart normally');
+assert.match(source,/resetButton[^\n]+requestReset\(\)/);assert.match(source,/querySelector\('\.brand'\)[^\n]+requestReset\(\)/);
+console.log('PASS kiosk UI restart protection for saving/uncertain requests and normal draft/completed resets; extracted actual handler, no live submission.');

@@ -207,16 +207,25 @@
     setConnection(demoMode ? 'Demo Ready' : 'Ready to Check In', 'ready'); render(); announce('Check-in restarted.');
   }
 
+  function requestReset() {
+    if (checkInPending) { announce('Your check-in is still saving. Please wait.'); return; }
+    if (state.submittedPayload && state.step !== 'done') {
+      renderSystemState('timeout', 'Your check-in needs confirmation. Choose Try Again to safely recover it, or ask our team to check Portal before starting another.');
+      return;
+    }
+    reset();
+  }
+
   function updateClock() { $('#currentTime').textContent = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).format(new Date()); }
 
   $('#staffButton').addEventListener('click', () => dialog.showModal());
   $('#closeStaffButton').addEventListener('click', () => dialog.close());
-  $('#resetButton').addEventListener('click', () => { dialog.close(); reset(); });
+  $('#resetButton').addEventListener('click', () => { dialog.close(); requestReset(); });
   $('#handoffButton').addEventListener('click', () => { dialog.close(); state.handoffReturnStep = state.step; state.step = 'handoff'; render(); announce('Staff assistance started.'); });
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && dialog.open) dialog.close(); });
   if (debugMode) { $('#debugActions').hidden = false; $('#debugActions').querySelectorAll('[data-preview-state]').forEach((button) => button.addEventListener('click', () => { dialog.close(); state.step = 'device'; render(); window.setTimeout(() => renderSystemState(button.dataset.previewState), 0); })); }
-  document.querySelector('.brand').addEventListener('click', (event) => { event.preventDefault(); if (state.step !== 'customer') reset(); });
+  document.querySelector('.brand').addEventListener('click', (event) => { event.preventDefault(); if (state.step !== 'customer') requestReset(); });
   reducedMotion.addEventListener?.('change', () => document.documentElement.dataset.reducedMotion = String(reducedMotion.matches));
   document.documentElement.dataset.reducedMotion = String(reducedMotion.matches);
   setConnection(demoMode ? 'Demo ready' : (window.supabaseClient?.functions ? 'Ready to check in' : 'Connection needed'), window.supabaseClient?.functions || demoMode ? 'ready' : 'error');
