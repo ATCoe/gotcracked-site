@@ -9,14 +9,22 @@
     <title>GotCracked | Self-Service Check-In</title>
     <link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="/assets/favicon-16.png" sizes="16x16" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=20261201-kiosk2" />
-    <link rel="stylesheet" href="product-design.css?v=20261201-kiosk2" />
+    <link rel="stylesheet" href="styles.css?v=20261201-kiosk3" />
+    <link rel="stylesheet" href="product-design.css?v=20261201-kiosk3" />
   </head>
   <body>
     <a class="skip-link" href="#kiosk-main">Skip to Check-In</a>
     <div class="ambient ambient-one" aria-hidden="true"></div>
     <div class="ambient ambient-two" aria-hidden="true"></div>
 
+    <button id="kioskScreensaver" class="kiosk-screensaver" type="button" aria-label="Tap To Check In">
+      <span class="screensaver-orbit" aria-hidden="true"></span><span class="screensaver-orbit orbit-two" aria-hidden="true"></span><span class="screensaver-trace trace-one" aria-hidden="true"></span><span class="screensaver-trace trace-two" aria-hidden="true"></span>
+      <img src="../assets/gotcracked-portal-logo.png" alt="GotCracked" width="330" height="150" />
+      <span class="screensaver-welcome">Welcome To GotCracked</span>
+      <strong>Tap To Check In</strong>
+      <span>Dropping off a device? We'll get your repair started.</span>
+      <span class="screensaver-hint">Name · Contact · Device · Done</span>
+    </button>
     <div class="kiosk-shell">
       <header class="kiosk-header">
         <a class="brand" href="#" aria-label="GotCracked Check-In Home">
@@ -40,11 +48,9 @@
             <p>Tell us about your device and how we can reach you. Our team is here if you need a hand.</p>
           </div>
           <ol class="progress-list" id="progressList">
-            <li data-progress="mode"><span class="progress-number">1</span><span>Start</span></li>
-            <li data-progress="customer"><span class="progress-number">2</span><span>Your Details</span></li>
-            <li data-progress="device"><span class="progress-number">3</span><span>Device &amp; Service</span></li>
-            <li data-progress="details"><span class="progress-number">4</span><span>Finish Check-In</span></li>
-            <li data-progress="done"><span class="progress-number">5</span><span>Receipt</span></li>
+            <li data-progress="customer"><span class="progress-number">1</span><span>Your Details</span></li>
+            <li data-progress="device"><span class="progress-number">2</span><span>Device &amp; Problem</span></li>
+            <li data-progress="done"><span class="progress-number">✓</span><span>Checked In</span></li>
           </ol>
           <div class="progress-help">
             <span class="help-icon" aria-hidden="true">?</span>
@@ -55,8 +61,8 @@
         <main id="kiosk-main" class="kiosk-main" tabindex="-1">
           <div class="screen-heading">
             <div>
-              <span class="step-kicker" id="stepKicker">Step 1 of 4</span>
-              <h2 id="screenTitle">How Can We Help Today?</h2>
+              <span class="step-kicker" id="stepKicker">Step 1 of 2</span>
+              <h2 id="screenTitle">Your Contact Details</h2>
             </div>
             <div class="clock" aria-label="Current Time"><span id="currentTime">--:--</span><span>Local time</span></div>
           </div>
@@ -84,10 +90,10 @@
     </dialog>
 
     <div class="system-toast" id="systemToast" role="status" aria-live="assertive" hidden></div>
-    <script src="config.js?v=20261201-kiosk2"></script>
-    <script src="transport.js?v=20261201-kiosk2"></script>
-    <script src="device-catalog.js?v=20261201-kiosk2"></script>
-    <script src="app.js?v=20261201-kiosk1"></script>
+    <script src="config.js?v=20261201-kiosk3"></script>
+    <script src="transport.js?v=20261201-kiosk3"></script>
+    <script src="device-catalog.js?v=20261201-kiosk3"></script>
+    <script src="app.js?v=20261201-kiosk3"></script>
   </body>
 </html>
 

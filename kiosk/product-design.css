@@ -16,3 +16,35 @@ button,input,textarea,select{font-family:inherit;font-size:16px}button:focus-vis
 .staff-dialog{background:#19232f;color:#e8eff7;border:1px solid #354657;border-radius:18px;box-shadow:0 24px 90px #18334d26;padding:28px;clip-path:none}.staff-dialog::backdrop{background:#18263866;backdrop-filter:none}.dialog-header h2{font-size:28px;line-height:1.2;font-weight:600;color:#e8eff7}.dialog-copy{font-size:16px;line-height:1.7;color:#aabbcc}.icon-button{font-size:24px;min-width:44px;width:44px;height:44px;min-height:44px;padding:0}.dialog-actions{gap:12px}.system-toast{background:#19232f;color:#e8eff7;border:1px solid #354657;border-radius:12px;font-size:16px;box-shadow:0 8px 30px #18334d18}.debug-actions{border-color:#354657}.debug-actions button{color:#aabbcc;font-size:14px}.skip-link{background:#0879c9;color:#f4f7fb;border-radius:10px}
 @media(max-width:900px){.kiosk-shell{padding:20px 28px}.kiosk-layout{grid-template-columns:1fr;gap:28px;padding-top:28px}.progress-panel{padding:0;min-height:0}.progress-intro,.progress-help{display:none}.progress-list{display:flex;flex-wrap:wrap;gap:10px 20px;margin:0}.progress-list li{min-height:36px}.progress-list li:not(.is-current)>span:last-child{display:none}.kiosk-header{min-height:85px}.brand img{width:170px;height:70px}.header-context{gap:12px}.header-context .store-context{display:none}.kiosk-main{padding-bottom:30px}.screen-heading h2{font-size:36px}.screen-view{margin-top:26px}.choice-card{padding:24px;min-height:165px}}
 @media(max-width:600px){.kiosk-shell{padding:16px}.kiosk-header{gap:12px;min-height:78px;padding-bottom:16px}.brand img{width:140px;height:64px}.header-context .connection-state{display:none}.staff-button{padding:11px 13px;font-size:14px;min-height:44px}.clock{display:none}.progress-list{gap:10px}.progress-number{width:28px;height:28px}.progress-list li{font-size:14px;gap:7px}.screen-heading h2{font-size:31px;line-height:1.2}.screen-view{margin-top:24px}.mode-grid{grid-template-columns:1fr}.choice-card{padding:22px;min-height:150px;gap:14px}.choice-icon{width:42px;height:42px}.choice-copy strong{font-size:20px}.choice-copy small{font-size:15px}.form-grid{gap:20px}.button{width:auto;min-height:52px}.form-actions{flex-wrap:wrap}.form-actions>.button{flex:1}.handoff-summary{grid-template-columns:1fr}.status-steps{grid-template-columns:1fr;gap:12px}.staff-dialog{padding:24px}.dialog-header h2{font-size:25px}.receipt-card{padding:20px}.receipt-main,.receipt-meta{flex-wrap:wrap;gap:16px}}
+
+.kiosk-screensaver{position:fixed;inset:0;z-index:1000;width:100%;height:100%;border:0;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:40px;color:#eef6ff;background:radial-gradient(ellipse at 50% 35%,#103b62 0%,#0b1b2c 45%,#070f19 100%);text-align:center;cursor:pointer;font:inherit;touch-action:manipulation}
+.kiosk-screensaver[hidden]{display:none!important}
+.kiosk-screensaver img{width:min(330px,75vw);height:auto;object-fit:contain;margin-bottom:24px}
+.kiosk-screensaver strong{font-size:clamp(36px,6vw,68px);line-height:1.15;color:#fff}
+.kiosk-screensaver>span{font-size:clamp(17px,2.3vw,24px);max-width:540px;color:#c2d6ed;line-height:1.5}
+.kiosk-screensaver .screensaver-welcome{color:#80c3ff;font-weight:700;letter-spacing:.04em}
+.kiosk-screensaver .screensaver-hint{margin-top:28px;padding:14px 24px;border:1px solid #376188;border-radius:999px;color:#b7d3ee;font-size:16px}
+.kiosk-screensaver:focus-visible{outline:4px solid #82caff;outline-offset:-12px}
+@media(max-width:500px){.kiosk-screensaver{padding:24px;gap:20px}.kiosk-screensaver .screensaver-hint{font-size:14px;padding:12px 16px}}
+
+/* Motion is decorative; the customer controls never move under their fingers. */
+.kiosk-screensaver{isolation:isolate;overflow:hidden;background:#070f19}
+.kiosk-screensaver::before,.kiosk-screensaver::after{content:"";position:absolute;inset:-40%;z-index:-2;pointer-events:none}
+.kiosk-screensaver::before{background:radial-gradient(ellipse at 35% 40%,#14639a99,transparent 38%),radial-gradient(ellipse at 68% 65%,#193b8590,transparent 38%);animation:kiosk-aurora 18s ease-in-out infinite alternate}
+.kiosk-screensaver::after{z-index:-1;opacity:.22;background-image:linear-gradient(#5baeff44 1px,transparent 1px),linear-gradient(90deg,#5baeff44 1px,transparent 1px);background-size:84px 84px;transform:perspective(650px) rotateX(48deg) scale(1.2);animation:kiosk-grid 24s linear infinite;mask-image:radial-gradient(ellipse,#000 20%,transparent 67%)}
+.kiosk-screensaver .screensaver-orbit{position:absolute;z-index:-1;width:680px;height:680px;border:1px solid #5daaff25;border-radius:50%;box-shadow:0 0 90px #268bff12,inset 0 0 90px #268bff0a;animation:kiosk-orbit 22s linear infinite;pointer-events:none}
+.kiosk-screensaver .screensaver-orbit::before{content:"";position:absolute;width:10px;height:10px;background:#8cd6ff;top:15%;left:14%;border-radius:50%;box-shadow:0 0 22px 5px #4da8ff80}
+.kiosk-screensaver .orbit-two{width:940px;height:940px;animation-direction:reverse;animation-duration:36s;opacity:.55}
+.kiosk-screensaver .screensaver-trace{position:absolute;z-index:-1;width:48vw;height:2px;max-width:none;background:linear-gradient(90deg,transparent,#70bfffaa,transparent);transform:rotate(-28deg);opacity:0;animation:kiosk-trace 9s linear infinite;pointer-events:none}
+.kiosk-screensaver .trace-one{top:25%;left:-50%}.kiosk-screensaver .trace-two{bottom:22%;left:-50%;animation-delay:4.5s}
+.kiosk-screensaver img{filter:drop-shadow(0 14px 30px #0008);animation:kiosk-logo 7s ease-in-out infinite alternate}
+.kiosk-screensaver strong{animation:kiosk-invitation 4s ease-in-out infinite}
+.screen-view{animation:kiosk-enter .28s ease-out both}.ambient-one{animation:kiosk-aurora 20s ease-in-out infinite alternate}.ambient-two{animation:kiosk-aurora 26s ease-in-out infinite alternate-reverse}
+@keyframes kiosk-aurora{from{transform:translate(-3%,-2%) rotate(-4deg) scale(1)}to{transform:translate(5%,4%) rotate(7deg) scale(1.12)}}
+@keyframes kiosk-grid{from{background-position:0 0}to{background-position:84px 168px}}
+@keyframes kiosk-orbit{to{transform:rotate(360deg)}}
+@keyframes kiosk-trace{0%{opacity:0;translate:0 0}15%{opacity:.9}65%{opacity:.5}100%{opacity:0;translate:210vw -45vh}}
+@keyframes kiosk-logo{from{transform:translateY(0)}to{transform:translateY(-9px)}}
+@keyframes kiosk-invitation{0%,100%{text-shadow:0 0 16px #67baff10}50%{text-shadow:0 0 28px #67baff66}}
+@keyframes kiosk-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.kiosk-screensaver,.kiosk-screensaver *,.kiosk-screensaver::before,.kiosk-screensaver::after,.screen-view,.ambient-one,.ambient-two{animation:none!important}}
