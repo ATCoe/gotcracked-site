@@ -68,9 +68,9 @@ html body.gc-product .button:disabled,html body.gc-product .button[aria-disabled
   select:not([multiple]):not([size])::picker(select) {appearance:base-select}
   select:not([multiple]):not([size]) {
     height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere;
-    line-height:1.5;padding:10px 12px;background-image:none;gap:12px;
+    line-height:1.5;padding:10px 12px;background-image:none!important;gap:12px;
   }
-  select:not([multiple]):not([size])::picker-icon {flex:none;margin-inline-start:auto}
+  select:not([multiple]):not([size])::picker-icon {content:"";flex:none;width:.5rem;height:.5rem;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-inline-start:auto;margin-inline-end:3px}
   select:not([multiple]):not([size])::picker(select) {
     max-inline-size:min(44rem,calc(100vw - 24px));max-block-size:min(60vh,28rem);
     overflow:auto;padding:4px;border:1px solid var(--line,#34475a);border-radius:10px;
