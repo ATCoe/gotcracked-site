@@ -17,10 +17,10 @@
     return 'We could not save your request. Please try again or call (540) 315-4545.';
   };
   const SOCIAL_PLATFORMS = [
-    { label:'YouTube', key:'youtube_channel_url', hosts:['youtube.com','youtu.be'], icon:'assets/social/youtube-official.png' },
-    { label:'TikTok', key:'tiktok_profile_url', hosts:['tiktok.com'], icon:'assets/social/tiktok-official.png' },
-    { label:'Instagram', key:'instagram_profile_url', hosts:['instagram.com'], icon:'assets/social/instagram-official.svg' },
-    { label:'Facebook', key:'facebook_profile_url', hosts:['facebook.com','fb.com'], icon:'assets/social/facebook-official.png' }
+    { label:'YouTube', key:'youtube_channel_url', hosts:['youtube.com','youtu.be'], icon:'/assets/social/youtube-official.png' },
+    { label:'TikTok', key:'tiktok_profile_url', hosts:['tiktok.com'], icon:'/assets/social/tiktok-official.png' },
+    { label:'Instagram', key:'instagram_profile_url', hosts:['instagram.com'], icon:'/assets/social/instagram-official.svg' },
+    { label:'Facebook', key:'facebook_profile_url', hosts:['facebook.com','fb.com'], icon:'/assets/social/facebook-official.png' }
   ];
   const safePlatformUrl = (value, hosts) => {
     const safe = safePublicUrl(value);

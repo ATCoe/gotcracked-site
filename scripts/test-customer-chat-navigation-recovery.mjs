@@ -53,7 +53,7 @@ assert.match(read('customer-chat.js'),/role="dialog" aria-modal="false"/,'the no
 for(const page of ['index.html','request.html','appointment.html','pc-build.html','learn.html','services/phones.html','services/tablets.html','services/computers.html','services/consoles.html']){
   const html=read(page);assert.match(html,/customer-chat\.js\?v=20261205-customer-names1/,`${page}: required-name chat runtime`);
   if(page.startsWith('services/')){
-    assert.match(html,/src="\/app\.js\?v=20261205-sitefinish1"/);
+    assert.match(html,/src="\/app\.js\?v=20261205-socialpaths1"/);
     assert.match(html,/href="\/customer-design\.css\?v=20261205-sitefinish1"/);
   }
 }
