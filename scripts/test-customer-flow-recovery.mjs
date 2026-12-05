@@ -37,7 +37,7 @@ for(const [failure,message] of [['validation',/valid budget/],['network',/could 
 const pcHtml=read('pc-build.html');assert.equal((pcHtml.match(/id="pc-build-error"/g)||[]).length,1);assert.ok(pcHtml.indexOf('id="pc-build-error"')<pcHtml.indexOf('<section class="pc-step'),'survey validation status must be visible on every step');assert.match(pcHtml,/RGB Lighting/);
 
 const accountSource=read('customer-account.js');
-const helper=accountSource.split('\n').find(line=>line.startsWith('function hideRepairRecords()'));
+const helper=accountSource.split('\n').find(line=>line.startsWith('function hideRepairRecords('));
 const profileHelpers=accountSource.slice(accountSource.indexOf('function setRefreshStatus('),accountSource.indexOf('async function handlePaymentReturn('));
 const logout=accountSource.slice(accountSource.indexOf("SIGNOUT?.addEventListener('click'"),accountSource.indexOf("\ndocument.addEventListener('click'"));
 async function logoutCase(response,reject=false){
