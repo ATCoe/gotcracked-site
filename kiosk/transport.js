@@ -16,7 +16,7 @@
         signal:controller.signal,credentials:'omit',cache:'no-store'
       });
       const data=await response.json();
-      return response.ok?{data,error:null}:{data,error:{message:data?.error||'Unable To Confirm Check-In.'}};
+      return response.ok?{data,error:null}:{data,error:{status:response.status,message:data?.error||'Unable To Confirm Check-In.'}};
     }finally{clearTimeout(timer);}
   }
   window.supabaseClient=Object.freeze({supabaseUrl:base,supabaseKey:key,functions:Object.freeze({invoke})});

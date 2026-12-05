@@ -152,7 +152,7 @@
 
     const updateReview = () => {
       const review = $('#request-review'); if (!review) return;
-      const values = Object.fromEntries(new FormData(bookingForm));
+      const values = { ...Object.fromEntries(new FormData(bookingForm)), ...window.GotCrackedCustomerDeviceCatalog?.deviceFields?.(bookingForm) };
       const modes = { quote:'Estimate Only', walk_in:'Appointment Request', mail_in:'Mail-In Request', pickup:'Student Pickup Request', authorization:'Device Evaluation Authorization' };
       const rows = { Request:modes[values.serviceMode] || 'Repair Request', Device:[values.deviceType, values.model].filter(Boolean).join(' · '), Issue:values.issue, Name:[values.firstName,values.lastName].filter(Boolean).join(' '), Email:values.email, Phone:values.phone };
       if (values.timing) rows.Deadline = values.timing;
@@ -210,7 +210,7 @@
       submit.disabled = true; submit.textContent = 'Sending Request…';
       try {
         if (!window.supabaseClient?.functions) throw new Error('The request service is temporarily unavailable. Please try again.');
-        const payload = { ...Object.fromEntries(new FormData(bookingForm)), clientRequestId };
+        const payload = { ...Object.fromEntries(new FormData(bookingForm)), ...window.GotCrackedCustomerDeviceCatalog?.deviceFields?.(bookingForm), clientRequestId };
         const { data, error } = await window.supabaseClient.functions.invoke('public-intake', { body: payload });
         if (error || !data?.reference) throw new Error(await intakeFailure(error, data));
         const requestNumber = $('#request-number'); if (requestNumber) requestNumber.textContent = data.reference;
@@ -239,7 +239,7 @@
       try {
         const fields = Object.fromEntries(new FormData(appointmentForm));
         const names = String(fields.name || '').trim().split(/\s+/), lastName = names.length > 1 ? names.pop() : '';
-        const payload = { companyWebsite:fields.companyWebsite, formStartedAt:fields.formStartedAt, clientRequestId, serviceMode:'walk_in', deviceType:'Other device', model:fields.device || 'Device not specified', issue:fields.service, firstName:names.join(' ') || fields.name, lastName, email:fields.email, phone:fields.phone, preferredContact:fields.preferredContact, timing:fields.timing, date:fields.date, time:fields.time, consent:fields.consent };
+        const payload = { companyWebsite:fields.companyWebsite, formStartedAt:fields.formStartedAt, clientRequestId, serviceMode:'walk_in', deviceType:'Other device', model:fields.device || 'Device not specified', ...window.GotCrackedCustomerDeviceCatalog?.deviceFields?.(appointmentForm), issue:fields.service, firstName:names.join(' ') || fields.name, lastName, email:fields.email, phone:fields.phone, preferredContact:fields.preferredContact, timing:fields.timing, date:fields.date, time:fields.time, consent:fields.consent };
         const { data, error } = await window.supabaseClient.functions.invoke('public-intake', { body:payload });
         if (error || !data?.reference) throw new Error(await intakeFailure(error, data));
         $('#appointment-reference').textContent = data.reference;

@@ -39,22 +39,23 @@ let checks=0;const equal=(a,b,message)=>{assert.deepEqual(a,b,message);checks++;
 {
   const calls=[],data=Array.from({length:1137},(_,i)=>({id:String(i),name:'Model '+i,category:'Phone',manufacturer:{name:'Brand'},model_numbers:[]}));
   const client={from(table){const request={table};calls.push(request);const builder={select(fields){request.fields=fields;return builder},eq(key,value){request.filter=[key,value];return builder},order(key){request.order=key;return builder},range(from,to){request.range=[from,to];return Promise.resolve({data:data.slice(from,to+1)})}};return builder}};
-  equal((await api.loadModels(client)).length,1137);equal(calls.length,5);equal(calls[4].range,[1000,1249]);equal(calls.every(call=>call.table==='device_catalog_models'&&call.fields==='id,name,category,model_numbers,manufacturer:device_catalog_manufacturers(name)'&&call.order==='id'),true,'Public catalog query never reads supplier listings, costs or private metadata');
+  equal((await api.loadModels(client)).length,1137);equal(calls.length,5);equal(calls[4].range,[1000,1249]);equal(calls.every(call=>call.table==='device_catalog_models'&&call.fields==='id,name,category,family,model_numbers,manufacturer:device_catalog_manufacturers(name)'&&call.order==='id'),true,'Public catalog query never reads supplier listings, costs or private metadata');
   const duplicate={from(){const b={select:()=>b,eq:()=>b,order:()=>b,range:()=>Promise.resolve({data:Array(250).fill(data[0])})};return b}};
   await assert.rejects(api.loadModels(duplicate),/did not advance/);checks++;
 }
 {
   const view=fixture(),pending=defer();view.original.value='A Device Entered While Loading';view.type.value='Tablet';const done=api.enhance(view.form,pending.promise);
-  equal(view.label.hidden,false);equal(view.controls().brand.disabled,true);
+  equal(view.label.hidden,false);equal(view.controls().brand.disabled,false,'manual entry remains available during loading');
   pending.resolve(rows);await done;
   equal(view.original.value,'A Device Entered While Loading','Late catalog loading cannot overwrite a customer draft');
   const fields=view.controls();equal(fields.brand.options.map(option=>option.value),['','Apple','__manual__']);
   view.change(fields.brand,'Apple');equal(fields.model.options.map(option=>option.value),['','ipad','__manual__','__unknown__']);
   fields.search.value='A2602';fields.search.dispatchEvent({type:'input'});equal(fields.model.options.some(option=>option.value==='ipad'),true,'Model-number filtering uses catalog aliases');
   view.change(fields.model,'ipad');equal(view.original.value,'Apple iPad 9 (2021)');equal(view.label.hidden,true);
+  equal(api.deviceFields(view.form).modelNumber,'A2602','An exact catalog model number entered in the search is retained');
   fields.search.value='missing';fields.search.dispatchEvent({type:'input'});equal(fields.model.options.some(option=>option.value==='ipad'),true,'Filtering cannot silently discard a chosen device');
   view.change(view.type,'Phone');equal(view.original.value,'','Changing device type clears a prior catalog choice');equal(view.label.hidden,false);equal(fields.brand.value,'');
-  view.change(fields.brand,'Samsung');view.change(fields.model,'__unknown__');equal(view.original.value,'Samsung Device (Model Not Sure)','An unknown model does not prevent sending a request');
+  view.change(fields.brand,'Samsung');view.change(fields.model,'__unknown__');equal(view.original.value,'Samsung Phone (Model Not Sure)','An unknown model retains the device type');
   view.change(fields.model,'__manual__');equal(view.label.hidden,false);equal(view.original.value,'');equal(view.original.focused,true);
   view.original.value='My Manually Entered Phone';view.original.dispatchEvent({type:'input'});view.change(view.type,'Computer');equal(view.original.value,'My Manually Entered Phone','Changing filters preserves manual text');
   view.change(fields.brand,'Apple');view.change(fields.model,'mac');equal(view.original.value,'Apple MacBook Pro 14" A2779');
@@ -67,6 +68,36 @@ let checks=0;const equal=(a,b,message)=>{assert.deepEqual(a,b,message);checks++;
 }
 equal(api.displayName(model('one','Samsung','Phone','Samsung Galaxy A54')),'Samsung Galaxy A54','Brand is not duplicated in submitted model text');
 for(const page of ['request.html','pickup.html','authorization.html','appointment.html']){
-  const html=fs.readFileSync(new URL('../'+page,import.meta.url),'utf8');assert.match(html,/customer-device-catalog\.js\?v=20261202-device-catalog1/);assert.match(html,/customer-device-catalog\.css\?v=20261202-device-catalog1/);checks+=2;
+  const html=fs.readFileSync(new URL('../'+page,import.meta.url),'utf8');assert.match(html,/customer-device-catalog\.js\?v=20261204-intake-device2/);assert.match(html,/customer-device-catalog\.css\?v=20261202-device-catalog1/);checks+=2;
+}
+{
+  const sample=[
+    {...model('ps4','Sony','Console','PlayStation 4 Slim'),family:'Sony'},
+    {...model('ps5','Sony','Console','PlayStation 5 - Digital'),family:'PlayStation'},
+    model('xperia','Sony','Phone','Xperia 1'),
+    {...model('think','Lenovo','Laptop','ThinkPad T14 Gen 2'),family:'ThinkPad'},
+    model('desktop','Lenovo','Desktop','ThinkCentre M70q')
+  ];
+  const v=fixture({appointment:true});await api.enhance(v.form,Promise.resolve(sample));const f=v.controls();
+  v.change(f.type,'Game console');v.change(f.brand,'Sony');v.change(f.model,'__unknown__');
+  equal(JSON.parse(JSON.stringify(api.deviceFields(v.form))),{deviceType:'Game console',manufacturer:'Sony',model:'Sony PlayStation (Model Not Sure)',deviceModel:'',deviceFamily:'PlayStation',modelNumber:''});
+  v.change(f.model,'__manual__');v.original.value='PocketStation';v.original.dispatchEvent({type:'input'});
+  equal(api.deviceFields(v.form).deviceModel,'PocketStation');equal(api.deviceFields(v.form).deviceFamily,'');
+  v.change(f.type,'Phone');v.change(f.brand,'Sony');v.change(f.model,'__unknown__');
+  equal(api.deviceFields(v.form).model,'Sony Phone (Model Not Sure)');equal(api.deviceFields(v.form).deviceFamily,'');
+  v.change(f.type,'Game console');v.change(f.brand,'Sony');
+  v.change(f.family,'PlayStation 5');equal(f.model.options.some(o=>o.value==='ps4'),false);
+  v.change(f.model,'__unknown__');equal(api.deviceFields(v.form).model,'Sony PlayStation 5 (Version Not Sure)');
+  equal(api.deviceFields(v.form).deviceFamily,'PlayStation 5');equal(api.deviceFields(v.form).deviceType,'Game console');
+  v.change(f.model,'ps5');equal(api.deviceFields(v.form).deviceModel,'PlayStation 5 - Digital');
+  v.change(f.type,'Laptop');v.change(f.brand,'Lenovo');v.change(f.model,'__manual__');
+  equal(f.model.options.some(o=>o.value==='desktop'),false);
+  v.original.value='Yoga Pro 9i';v.original.dispatchEvent({type:'input'});f.number.value='83DN';
+  equal(JSON.parse(JSON.stringify(api.deviceFields(v.form))),{deviceType:'Laptop',model:'Lenovo Yoga Pro 9i',manufacturer:'Lenovo',deviceModel:'Yoga Pro 9i',deviceFamily:'',modelNumber:'83DN'});
+  v.change(f.model,'__unknown__');equal(api.deviceFields(v.form).model,'Lenovo Laptop (Model Not Sure)');
+  v.change(f.brand,'__manual__');
+  const custom=v.form.all().find(n=>n.id?.endsWith('-custom-brand'));
+  custom.value='Framework';custom.dispatchEvent({type:'input'});v.change(f.model,'__unknown__');
+  equal(api.deviceFields(v.form).model,'Framework Laptop (Model Not Sure)');
 }
 console.log(`PASS ${checks} customer catalog pagination, public-field, dropdown, draft, model-code, unknown-model, reset and offline checks.`);

@@ -5,11 +5,12 @@ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const source=read('kiosk/app.js'),catalog={window:{}};vm.runInNewContext(read('kiosk/device-catalog.js'),catalog);
 const config=source.slice(source.indexOf('  const deviceOptions ='),source.indexOf('  const $ ='));
 const renderers=source.slice(source.indexOf('  function renderCustomer()'),source.indexOf('  function renderDone()'));
+const payload=source.slice(source.indexOf('  async function intakePayload()'),source.indexOf('  async function createCheckIn('));
 let handlers={},fields={},html='',errors=[],renders=0;
 const view={set innerHTML(value){html=value;handlers={};},get innerHTML(){return html;}};
 const form={get elements(){return fields;},addEventListener:(name,fn)=>handlers[name]=fn};
 const context={window:catalog.window,screenView:view,$:()=>form,setHeading(){},bindBack(){},render:()=>renders++,submitCheckIn:()=>renders++,showInlineError:m=>errors.push(m),escapeHtml:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
-vm.createContext(context);vm.runInContext(config+renderers+'\nthis.api={state,renderCustomer,renderDevice};',context);
+vm.createContext(context);vm.runInContext(config+renderers+payload+'\nthis.api={state,renderCustomer,renderDevice,intakePayload};',context);
 const {api}=context;let checks=0;const ok=(v,message)=>{assert.ok(v,message);checks++;};
 const field=(name,value)=>fields[name]={name,value,required:false};
 const submit=()=>handlers.submit({preventDefault(){}});
@@ -19,12 +20,41 @@ for(const [name,value]of Object.entries({name:'Synthetic Customer',phone:'540555
 submit();ok(api.state.step==='device','Name and phone suffice');
 api.state.step='customer';api.state.preferredContact='Email';fields.preferredContact.value='Email';api.renderCustomer();submit();ok(errors.at(-1).includes('valid email'),'Email preference requires valid address');
 api.state.category='Phone';api.state.brand='Apple';api.state.model='iPhone 17 Pro Max';api.state.service='Screen Repair';api.renderDevice();
-for(const name of ['category','brand','model','service'])ok(new RegExp('<select name="'+name+'" required>').test(html),'Native dropdown: '+name);
+for(const name of ['category','service'])ok(new RegExp('<select name="'+name+'" required>').test(html),'Required dropdown: '+name);
+for(const name of ['brand','model'])ok(html.includes('<select name="'+name+'">'),'Optional catalog dropdown: '+name);
 ok(html.includes('iPhone 17 Pro Max'),'Current iPhone family available');ok(!html.includes('<datalist'),'No predictive-only input');
 fields={};for(const name of ['category','brand','model','service'])field(name,api.state[name]);submit();ok(api.state.device==='Apple iPhone 17 Pro Max','Selected model reaches review');
 api.renderDevice();handlers.change({target:{name:'category',value:'Console'}});ok(api.state.brand===''&&api.state.model===''&&api.state.service==='','Category resets incompatible choices');
 api.state.brand='Nintendo';api.renderDevice();ok(html.includes('value="Switch"'),'Console model choices populated');ok(!html.includes('iPhone 17 Pro Max'),'Phone models excluded from console choices');
-api.state.brand='Not Listed / Not Sure';api.state.model='Not Listed / Not Sure';api.renderDevice();ok(html.includes('Other Brand (Optional)')&&html.includes('Other Model (Optional)'),'Clear unknown-device fallback');
+api.state.brand='Not Listed / Not Sure';api.state.model='Not Listed / Not Sure';api.renderDevice();ok(html.includes('Other Brand (Optional)')&&html.includes('Model or Family (Optional)'),'Clear unknown-device fallback');
 fields={};for(const [name,value]of Object.entries({category:'Console',brand:'Not Listed / Not Sure',model:'Not Listed / Not Sure',customBrand:'',customModel:'',service:'Not Sure / Ask Our Team'}))field(name,value);submit();ok(api.state.device==='Model Not Sure','Unknown model can still check in');
 api.state.customModel='<script>bad</script>';api.renderDevice();ok(!html.includes('value="<script>'),'Customer-entered model escaped');
+for(const category of ['Phone','Tablet','Laptop','Desktop','Console','Other']){
+  Object.assign(api.state,{category,brand:'',model:'',customBrand:'',customModel:'',service:''});
+  api.renderDevice();ok(html.includes('name="customModel"'),'Free entry available without selecting a placeholder: '+category);
+  fields={};for(const [name,value]of Object.entries({category,brand:'',customBrand:'Fixture Maker',customModel:'Family X',service:'Diagnostics'}))field(name,value);
+  submit();ok(api.state.device==='Fixture Maker Family X'&&api.state.category===category,'Uncataloged brand, family and type retained: '+category);
+}
+Object.assign(api.state,{category:'Laptop',brand:'Lenovo',model:'',customBrand:'',customModel:'ThinkPad T14',service:''});fields={};
+api.renderDevice();for(const [name,value]of Object.entries({category:'Laptop',brand:'Lenovo',customModel:'ThinkPad T14',service:''}))field(name,value);
+const beforeInvalid=renders;submit();ok(renders===beforeInvalid&&api.state.customModel==='ThinkPad T14','Missing repair leaves entered laptop details intact');
+fields.service.value='Keyboard Repair';submit();ok(api.state.device==='Lenovo ThinkPad T14','Lenovo laptop needs no matching model dropdown entry');
+Object.assign(api.state,{category:'Laptop',brand:'Lenovo',model:'',customBrand:'',customModel:'',service:'Diagnostics'});fields={};api.renderDevice();
+for(const name of ['category','brand','customModel','service'])field(name,api.state[name]);submit();
+ok(api.state.device==='Lenovo Model Not Sure','Known brand and unknown model can check in directly');
+api.state.clientRequestId='fixture-only';
+for(const [category,brand,model,customModel,expected] of [
+  ['Console','Sony','','','PlayStation (Model Not Sure)'],
+  ['Console','Sony','','PlayStation','PlayStation'],
+  ['Console','Sony','','PS Vita 2000','PS Vita 2000'],
+  ['Console','Sony','PlayStation 4 Pro','','PlayStation 4 Pro'],
+  ['Console','Nintendo','','','Model Not Sure'],
+  ['Phone','Sony','','','Model Not Sure']
+]){
+  Object.assign(api.state,{category,brand,model,customBrand:'',customModel,service:'Diagnostics'});
+  fields={};api.renderDevice();for(const name of ['category','brand','model','customModel','service'])field(name,api.state[name]);
+  submit();ok(api.state.device===brand+' '+expected,'Device display preserves family or entered model: '+expected);
+  const body=await api.intakePayload();
+  ok(body.deviceType===category&&body.manufacturer===brand&&body.deviceModel===expected&&body.model===api.state.device,'Saved device identity agrees with the displayed device');
+}
 console.log(`PASS ${checks} kiosk contact/dropdown checks: optional email, current catalog, dependent choices, unknown devices and escaping. Renderer/event handlers only; no customer writes.`);

@@ -13,7 +13,7 @@ class Node {
   getAttribute(name) { return this.attributes[name] ?? null; }
   removeAttribute(name) { delete this.attributes[name]; }
 }
-function harness({ fail = false, pending = false, mode = 'walk_in' } = {}) {
+function harness({ fail = false, pending = false, mode = 'walk_in', device } = {}) {
   const form = new Node(), submit = new Node(), success = new Node(), error = new Node(), reset = new Node();
   submit.innerHTML = '<span data-submit-label>Submit Repair Request</span> <span class="flow-action-icon" aria-hidden="true"></span>';
   const originalMarkup = submit.innerHTML;
@@ -49,16 +49,24 @@ function harness({ fail = false, pending = false, mode = 'walk_in' } = {}) {
   form.reset = () => { fields.serviceMode.value='walk_in'; };
   const calls = []; let resolve;
   const invoke = async (_endpoint, options) => { calls.push(options.body); if (pending) await new Promise(done => { resolve = done; }); return fail ? {error:{},data:{}} : {data:{reference:'TEST-ONLY'}}; };
-  vm.runInNewContext(block, { $:one, $$:all, reducedMotion:true, crypto:{randomUUID:()=> 'mock-request-id'}, window:{location:{search:''},matchMedia:()=>({matches:true}),supabaseClient:{functions:{invoke}}}, URLSearchParams, Date, FormData:class { constructor() { return Object.entries(fields).map(([name,field])=>[name,field.value]); } }, intakeFailure:async()=> 'Request Failed', showToast() {} });
+  vm.runInNewContext(block, { $:one, $$:all, reducedMotion:true, crypto:{randomUUID:()=> 'mock-request-id'}, window:{location:{search:''},matchMedia:()=>({matches:true}),GotCrackedCustomerDeviceCatalog:catalog(form,device),supabaseClient:{functions:{invoke}}}, URLSearchParams, Date, FormData:class { constructor() { return Object.entries(fields).map(([name,field])=>[name,field.value]); } }, intakeFailure:async()=> 'Request Failed', showToast() {} });
   return { fields, steps, submit, originalMarkup, calls, success, error, reset, finish:()=>resolve(), send:()=>form.listeners.submit({preventDefault(){}}), current:()=>steps.find(step=>step.classes.has('active'))?.dataset.step };
 }
 
+function catalog(form,device) {
+  if (device) return {deviceFields(actual){assert.equal(actual,form);return device;}};
+}
+function checkDevice(body,device) {
+  for (const [field,value] of Object.entries(device)) assert.equal(body[field],value,field);
+}
 const page = harness({pending:true});
-const quote=harness({mode:'quote'});
+const laptop={deviceType:'Laptop',manufacturer:'Lenovo',model:'Lenovo Yoga Pro 9i',deviceModel:'Yoga Pro 9i',deviceFamily:'',modelNumber:'83DN'};
+const quote=harness({mode:'quote',device:laptop});
 assert.equal(quote.fields.date.required,false);assert.equal(quote.fields.time.required,false);
 assert.equal(quote.fields.date.disabled,true);assert.equal(quote.fields.time.disabled,true);
 await quote.send();await quote.send();await quote.send();
 assert.equal(quote.calls.length,1);assert.equal(quote.calls[0].serviceMode,'quote');
+checkDevice(quote.calls[0],laptop);
 const requestHtml=readFileSync(new URL('../request.html',import.meta.url),'utf8');
 assert.match(requestHtml,/<select name="serviceMode" required><option value="quote">/,'estimate request is the default, with appointment choice explicit');
 assert.doesNotMatch(requestHtml,/>Need(?:ed)? (?:for|by) class Thursday<\//i);
@@ -90,7 +98,7 @@ assert.equal(failure.error.textContent,''); assert.equal(failure.fields.model.cl
 assert.equal(failure.fields.model.getAttribute('aria-invalid'),null,'A new request clears old accessible validation state');
 assert.equal(failure.current(),'1');
 
-function appointmentHarness({ fail=false, pending=false }={}) {
+function appointmentHarness({ fail=false, pending=false, device }={}) {
   const form=new Node(), button=new Node(), error=new Node(), success=new Node();
   button.innerHTML='Request My Appointment <span class="flow-action-icon" aria-hidden="true"></span>';
   form.elements={formStartedAt:new Node()}; form.checkValidity=()=>true;
@@ -99,19 +107,22 @@ function appointmentHarness({ fail=false, pending=false }={}) {
   const calls=[]; let resolve;
   const invoke=async(_endpoint,options)=>{calls.push(options.body);if(pending)await new Promise(done=>{resolve=done});return fail?{error:{}}:{data:{reference:'TEST-ONLY'}};};
   const appointment=source.slice(source.indexOf('  const appointmentForm ='),source.indexOf('  const tracker ='));
-  vm.runInNewContext(appointment,{$:selector=>nodes[selector]||null,crypto:{randomUUID:()=> 'mock-appointment-id'},Date,FormData:class{constructor(){return [['name','Test Customer'],['email','test@example.invalid'],['consent','on']];}},window:{supabaseClient:{functions:{invoke}}},intakeFailure:async()=> 'Request Failed'});
+  vm.runInNewContext(appointment,{$:selector=>nodes[selector]||null,crypto:{randomUUID:()=> 'mock-appointment-id'},Date,FormData:class{constructor(){return [['name','Test Customer'],['email','test@example.invalid'],['consent','on']];}},window:{GotCrackedCustomerDeviceCatalog:catalog(form,device),supabaseClient:{functions:{invoke}}},intakeFailure:async()=> 'Request Failed'});
   return {button,error,success,calls,send:()=>form.listeners.submit({preventDefault(){}}),finish:()=>resolve()};
 }
-const appointment=appointmentHarness({pending:true});
+const consoleDevice={deviceType:'Game console',manufacturer:'Sony',model:'Sony PlayStation (Model Not Sure)',deviceModel:'',deviceFamily:'PlayStation',modelNumber:''};
+const appointment=appointmentHarness({pending:true,device:consoleDevice});
 const appointmentMarkup=appointment.button.innerHTML;
 const appointmentSending=appointment.send();
 await appointment.send(); assert.equal(appointment.calls.length,1,'repeat appointment submit while pending must not create another request');
 appointment.finish(); await appointmentSending;
+checkDevice(appointment.calls[0],consoleDevice);
 assert.equal(appointment.success.classes.has('active'),true); assert.equal(appointment.button.innerHTML,appointmentMarkup);
 assert.equal(appointment.success.focused,true,'Appointment confirmation receives keyboard focus');
 const appointmentFailure=appointmentHarness({fail:true});
 const failedAppointmentMarkup=appointmentFailure.button.innerHTML;
 await appointmentFailure.send();
+assert.equal(appointmentFailure.calls[0].deviceType,'Other device');assert.equal(appointmentFailure.calls[0].model,'Device not specified');
 assert.equal(appointmentFailure.error.textContent,'Request Failed'); assert.equal(appointmentFailure.button.innerHTML,failedAppointmentMarkup); assert.equal(appointmentFailure.button.disabled,false);
 console.log(JSON.stringify({ok:true, scenarios:9, backend:'mocked', realLeads:0, realMessages:0}));
 

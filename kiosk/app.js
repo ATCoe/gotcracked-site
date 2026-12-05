@@ -21,7 +21,34 @@
     category: 'Phone', brand: '', model: '', customBrand: '', customModel: '', preferredContact: 'Text', appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'customer', clientRequestId: null, submittedPayload: null
   };
 
+  const blankCheckIn = Object.freeze({...state});
+  function checkInDevice() {
+    const manufacturer=state.brand==='Not Listed / Not Sure'?state.customBrand.trim():state.brand;
+    const selected=state.model==='Not Listed / Not Sure'?state.customModel.trim():state.model;
+    const unknown=state.category==='Console'&&/^sony$/i.test(manufacturer)?'PlayStation (Model Not Sure)':'Model Not Sure';
+    return {manufacturer,deviceModel:selected||unknown};
+  }
   let checkInGeneration = 0, checkInPending = false;
+  const pendingKey = 'gc-hosted-kiosk-unconfirmed';
+  let firstAttemptAt = 0;
+  function markPending(pending) {
+    if (demoMode) return;
+    firstAttemptAt = pending ? firstAttemptAt || Date.now() : 0;
+    try {
+      if (pending) window.localStorage.setItem(pendingKey, String(firstAttemptAt));
+      else window.localStorage.removeItem(pendingKey);
+    } catch { /* The current page still protects the request if storage is unavailable. */ }
+  }
+  function resumePending() {
+    if (demoMode) return false;
+    try {
+      const marker = window.localStorage.getItem(pendingKey);
+      if (marker === null) return false;
+      const timestamp = Number(marker);
+      if (Number.isSafeInteger(timestamp) && timestamp > 1 && timestamp <= Date.now()) firstAttemptAt = timestamp;
+      return true;
+    } catch { return false; }
+  }
 
   const $ = (selector) => document.querySelector(selector);
   const screenView = $('#screenView');
@@ -100,19 +127,21 @@
     setHeading('STEP 2 OF 2', 'Device & Problem');
     const brands=[...new Set([...(brandOptions[state.category]||[]),...deviceCatalog.filter(row=>row.category===state.category).map(row=>row.brand).filter(Boolean)])];
     const models=[...new Set(deviceCatalog.filter(row=>row.category===state.category&&row.brand===state.brand).map(row=>row.name))];
-    screenView.innerHTML=`<p class="screen-intro">Choose from the dropdowns. If you are unsure, choose Not Listed / Not Sure.</p><form class="kiosk-form" id="deviceForm" novalidate><div class="form-grid">
+    screenView.innerHTML=`<p class="screen-intro">Choose a device type and repair. Add the brand and model if you know them.</p><form class="kiosk-form" id="deviceForm" novalidate><div class="form-grid">
       <label class="field"><span>Device Type</span><select name="category" required>${optionList(deviceOptions,state.category,'Choose Device Type')}</select></label>
-      <label class="field"><span>Brand</span><select name="brand" required>${optionList([...brands,'Not Listed / Not Sure'],state.brand,'Choose Brand')}</select></label>
-      ${state.brand==='Not Listed / Not Sure'?'<label class="field"><span>Other Brand (Optional)</span><input name="customBrand" maxlength="80" value="'+escapeHtml(state.customBrand)+'" /></label>':''}
-      <label class="field"><span>Model</span><select name="model" required>${optionList([...models,'Not Listed / Not Sure'],state.model,'Choose Model')}</select></label>
-      ${state.model==='Not Listed / Not Sure'?'<label class="field"><span>Other Model (Optional)</span><input name="customModel" maxlength="120" value="'+escapeHtml(state.customModel)+'" /></label>':''}
+      <label class="field"><span>Brand (Optional)</span><select name="brand">${optionList([...brands,'Not Listed / Not Sure'],state.brand,'Choose Brand')}</select></label>
+      ${!state.brand||state.brand==='Not Listed / Not Sure'?'<label class="field"><span>Other Brand (Optional)</span><input name="customBrand" maxlength="80" value="'+escapeHtml(state.customBrand)+'" /></label>':''}
+      ${models.length?'<label class="field"><span>Catalog Model (Optional)</span><select name="model">'+optionList([...models,'Not Listed / Not Sure'],state.model,'Choose Model')+'</select></label>':''}
+      ${!state.model||state.model==='Not Listed / Not Sure'?'<label class="field"><span>Model or Family (Optional)</span><input name="customModel" maxlength="160" value="'+escapeHtml(state.customModel)+'" /></label>':''}
       <label class="field"><span>What Needs Fixing?</span><select name="service" required>${optionList([...(repairOptions[state.category]||repairOptions.Other),'Not Sure / Ask Our Team'],state.service,'Choose Repair')}</select></label>
       </div><label class="field"><span>Anything Else? <small>(Optional)</small></span><textarea name="notes" maxlength="800" rows="2" placeholder="Anything our team should know?">${escapeHtml(state.notes)}</textarea></label><p class="form-note">Check In creates your repair work order and lets us contact you about it. Our team will confirm the repair and price.</p><div class="form-actions"><button class="button button-secondary" type="button" data-back>Back</button><button class="button button-primary" type="submit">Check In</button></div></form>`;
     const form=$('#deviceForm');
     form.addEventListener('input',event=>{if(event.target.name in state)state[event.target.name]=event.target.value;});
-    form.addEventListener('change',event=>{const name=event.target.name;state[name]=event.target.value;if(name==='category'){state.brand='';state.model='';state.customBrand='';state.customModel='';state.service='';renderDevice();}else if(name==='brand'){state.model='';state.customModel='';state.customBrand='';renderDevice();}else if(name==='model')renderDevice();});
-    form.addEventListener('submit',event=>{event.preventDefault();for(const name of ['category','brand','model','customBrand','customModel','service','notes'])if(form.elements[name])state[name]=form.elements[name].value.trim();if(!state.category||!state.brand||!state.model||!state.service)return showInlineError('Choose Device Type, Brand, Model, and Repair Needed.');
-      const brand=state.brand==='Not Listed / Not Sure'?state.customBrand:state.brand,model=state.model==='Not Listed / Not Sure'?(state.customModel||'Model Not Sure'):state.model;state.device=[brand,model].filter(Boolean).join(' ');state.consent=true;submitCheckIn();});bindBack();
+    form.addEventListener('change',event=>{const name=event.target.name;state[name]=event.target.value;if(name==='category'){state.brand='';state.model='';state.customBrand='';state.customModel='';state.service='';renderDevice();}else if(name==='brand'){state.model='';state.customBrand='';renderDevice();}else if(name==='model'){if(state.model&&state.model!=='Not Listed / Not Sure')state.customModel='';renderDevice();}});
+    form.addEventListener('submit',event=>{event.preventDefault();for(const name of ['category','brand','model','customBrand','customModel','service','notes'])if(form.elements[name])state[name]=form.elements[name].value.trim();if(!state.category||!state.service)return showInlineError('Choose a device type and repair.');
+      if(!state.brand)state.brand='Not Listed / Not Sure';
+      if(!state.model)state.model='Not Listed / Not Sure';
+      const {manufacturer,deviceModel}=checkInDevice();state.device=[manufacturer,deviceModel].filter(Boolean).join(' ');state.consent=true;submitCheckIn();});bindBack();
   }
 
   function renderDone() {
@@ -137,6 +166,7 @@
 
   function render() {
     liveRegion.textContent='';
+    if (state.step === 'locked') { renderReconciliation(); return; }
     if (state.step === 'customer') renderCustomer(); else if (state.step === 'device') renderDevice(); else if (state.step === 'done') renderDone(); else if (state.step === 'handoff') renderHandoff();
     updateProgress();
     if (state.step !== 'customer') focusMain();
@@ -158,7 +188,7 @@
   async function intakePayload() {
     const names=state.name.split(/\s+/).filter(Boolean),firstName=names.shift()||'Customer',lastName=names.join(' ');
     const issue=[state.service,state.notes?'Customer notes: '+state.notes:'',state.appointment?'Appointment reference: '+state.appointment:''].filter(Boolean).join('\n\n');
-    return {companyWebsite:'',formStartedAt:String(Date.now()-3000),clientRequestId:state.clientRequestId||(state.clientRequestId=crypto.randomUUID()),serviceMode:'drop_off',deviceType:state.category||state.device,model:state.device,manufacturer:state.brand==='Not Listed / Not Sure'?state.customBrand:state.brand,deviceModel:state.model==='Not Listed / Not Sure'?(state.customModel||'Model Not Sure'):state.model,repairType:state.service,issue,firstName,lastName,phone:state.phone,email:state.email,preferredContact:state.preferredContact||'Text',timing:'Customer is at the shop. Staff review is next.',consent:'on',source:'gotcracked-kiosk'};
+    return {companyWebsite:'',formStartedAt:String(Date.now()-3000),clientRequestId:state.clientRequestId||(state.clientRequestId=crypto.randomUUID()),serviceMode:'drop_off',deviceType:state.category||state.device,model:state.device,...checkInDevice(),repairType:state.service,issue,firstName,lastName,phone:state.phone,email:state.email,preferredContact:state.preferredContact||'Text',timing:'Customer is at the shop. Staff review is next.',consent:'on',source:'gotcracked-kiosk'};
   }
 
   async function createCheckIn(generation = checkInGeneration) {
@@ -166,49 +196,122 @@
     if (!window.supabaseClient?.functions) throw new Error('The kiosk connection is not configured. Please ask a team member for help.');
     const body = state.submittedPayload || await intakePayload();
     if (generation !== checkInGeneration) throw Object.assign(new Error('Check-in restarted.'), { stale: true });
-    state.submittedPayload = Object.freeze({ ...body });
+    const retrying = Boolean(state.submittedPayload);
+    if (!retrying) state.submittedPayload = Object.freeze(body);
     const timeoutMs = Math.max(1000, Math.min(30000, Number(config.requestTimeoutMs) || 9000));
     let timeoutHandle;
     const timeout = new Promise((_, reject) => {
       timeoutHandle = window.setTimeout(() => { const error = new Error('Check-in timed out.'); error.name = 'AbortError'; reject(error); }, timeoutMs);
     });
     let response;
-    try { response = await Promise.race([window.supabaseClient.functions.invoke(config.intakeFunction || 'public-intake', { body }), timeout]); }
+    markPending(true);
+    try { response = await Promise.race([window.supabaseClient.functions.invoke(config.intakeFunction || 'public-intake', { body:state.submittedPayload }), timeout]); }
     finally { window.clearTimeout(timeoutHandle); }
     const { data, error } = response;
-    if (error || !data?.reference) throw new Error(data?.error || error?.message || 'Unable to send this check-in.');
-    if (!data.workOrderCreated) throw new Error('Your work order could not be confirmed. Please ask our team for help.');
+    if (error) {
+      const failure = new Error('Unable to confirm this check-in.');
+      if (!retrying && ((error.status === 422 && data?.code === 'check_contact') ||
+          (error.status === 503 && data?.code === 'check_in_not_saved'))) {
+        failure.notSaved = true;
+        failure.checkContact = data.code === 'check_contact';
+      }
+      throw failure;
+    }
+    if (data?.workOrderCreated !== true || typeof data.reference !== 'string' || !data.reference.trim()) {
+      throw new Error('Your work order could not be confirmed. Please ask our team for help.');
+    }
     return { reference: data.reference, eta: data.timingGuidance || 'Give Your Device To Our Team' };
   }
 
   async function submitCheckIn() {
-    if (checkInPending) return;
+    if (checkInPending || state.step === 'locked' || state.step === 'done') return;
+    if (!demoMode && globalThis.navigator?.onLine === false) {
+      state.systemState = 'offline'; renderSystemState('offline'); return;
+    }
     const generation = checkInGeneration; checkInPending = true;
     state.systemState = 'loading'; setConnection('Saving Check-In.', 'loading'); renderLoading();
     try {
       const receipt = await createCheckIn(generation); if (generation !== checkInGeneration) return;
+      markPending(false);
+      if (state.step === 'locked') { reset(); return; }
+      state.submittedPayload = null;
       state.receipt = receipt; state.systemState = 'ready'; setConnection(receipt.demo ? 'Demo Ready' : 'Connected', 'ready'); state.step = 'done';
       announce(receipt.demo ? 'Demo check-in complete. No request was sent.' : 'Check-in complete. Your queue receipt is ready.'); render();
     } catch (error) {
       if (generation !== checkInGeneration) return;
+      if (error?.notSaved) {
+        markPending(false); state.submittedPayload = null; state.clientRequestId = null;
+        if (state.step === 'locked') { reset(); return; }
+        state.step = error.checkContact ? 'customer' : 'device';
+        state.systemState = 'ready'; render();
+        showInlineError(error.checkContact ? 'Check your name and phone number, or ask the counter team for help.' :
+          'This check-in was not saved. Review your details and try again.');
+        return;
+      }
+      if (state.step === 'locked') return;
       state.systemState = error && error.name === 'AbortError' ? 'timeout' : 'error';
       setConnection(state.systemState === 'timeout' ? 'Connection Timed Out' : 'Action Needed', state.systemState);
       renderSystemState(state.systemState);
-    } finally { if (generation === checkInGeneration) checkInPending = false; }
+    } finally {
+      if (generation === checkInGeneration) {
+        checkInPending = false;
+        if (state.step === 'locked') renderReconciliation();
+      }
+    }
   }
 
   function renderLoading() { setHeading('SAVING CHECK-IN', 'One Moment, Please'); screenView.innerHTML = `<div class="system-state"><div class="loader-ring" aria-hidden="true"></div><h3>Sending your details securely…</h3><p class="screen-intro">Please keep this screen open. This usually takes a few seconds.</p></div>`; }
 
-  function renderSystemState(kind, message = '') { const timeout = kind === 'timeout'; setHeading(timeout ? 'CONNECTION TIMEOUT' : 'WE HIT A SNAG', timeout ? 'The Connection Is Taking Too Long' : 'Check-In Needs Review'); screenView.innerHTML = `<div class="system-state error-state"><div class="state-symbol">${timeout ? '↻' : '!'}</div><h3>${timeout ? 'Nothing was lost.' : 'Let’s try that again.'}</h3><p class="screen-intro">${escapeHtml(message || (timeout ? 'The service desk did not respond in time. Check your connection or ask a team member to help.' : 'We could not confirm this check-in. Your details are kept on this screen. Ask a team member to check for your request before restarting.'))}</p><div class="state-actions"><button class="button button-primary" type="button" data-retry>Try Again</button><button class="button button-secondary" type="button" data-staff>Get Staff Assistance</button></div></div>`; screenView.querySelector('[data-retry]').addEventListener('click', submitCheckIn); screenView.querySelector('[data-staff]').addEventListener('click', () => dialog.showModal()); announce(timeout ? 'Connection timed out. Nothing was lost.' : 'The check-in could not be confirmed.'); focusMain(); }
+  function renderSystemState(kind, message = '') {
+    const offline = !demoMode && globalThis.navigator?.onLine === false;
+    const sent = Boolean(state.submittedPayload);
+    const readyToSend = !offline && !sent && kind === 'offline';
+    const title = sent ? 'Check-In Needs Confirmation' : readyToSend ? 'Ready to Send Check-In' : 'Check-In Has Not Been Sent';
+    const text = message || (sent
+      ? 'The tablet did not receive a work order number. The work order may already exist. Retry this same check-in or ask the counter team to check Portal.'
+      : 'Your details are on this tablet. ' + (offline ? 'Reconnect to send the check-in.' : readyToSend ?
+        'Tap Send Check-In to submit them.' : 'Ask the counter team to check the tablet connection and try again.'));
+    setHeading('CHECK-IN STATUS', title);
+    setConnection(offline ? 'Offline' : sent ? 'Check-In Unconfirmed' : readyToSend ? 'Ready to Send' : 'Not Sent',
+      readyToSend ? 'ready' : 'error');
+    screenView.innerHTML = '<div class="system-state error-state"><p class="screen-intro">' + escapeHtml(text) + '</p><div class="state-actions">' +
+      '<button class="button button-primary" type="button" data-retry' + (offline ? ' disabled' : '') + '>' +
+      (sent ? 'Retry Same Check-In' : 'Send Check-In') + '</button><button class="button button-secondary" type="button" data-staff>Get Staff Assistance</button></div></div>';
+    screenView.querySelector('[data-retry]').addEventListener('click', submitCheckIn);
+    screenView.querySelector('[data-staff]').addEventListener('click', () => dialog.showModal());
+    announce(title); focusMain();
+  }
+
+  function renderReconciliation(confirm = false) {
+    setHeading('STAFF VERIFICATION', 'Check the Previous Check-In');
+    const timestamp = firstAttemptAt ? ' The first attempt was ' + new Intl.DateTimeFormat('en-US', {
+      month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZone:'America/New_York', timeZoneName:'short'
+    }).format(firstAttemptAt) + '.' : '';
+    const instructions = checkInPending ? 'The tablet is still waiting for the last request. Please wait for its result.' :
+      confirm ? 'Check recent kiosk work orders in Portal.' + timestamp + ' If Portal is unavailable, wait until it loads. Confirm whether the order exists before clearing this tablet.' :
+      'A previous customer’s check-in needs confirmation. Ask the counter team to check Portal.';
+    screenView.innerHTML = '<div class="system-state"><p class="screen-intro">' + escapeHtml(instructions) + '</p>' +
+      (checkInPending ? '' : '<button class="button button-primary" type="button" data-verify>' +
+        (confirm ? 'I Checked Portal · Clear Tablet' : 'Staff Verification') + '</button>') +
+      (state.submittedPayload ? '<button class="button button-secondary" type="button" data-return-retry>Back to Check-In</button>' : '') + '</div>';
+    screenView.querySelector('[data-return-retry]')?.addEventListener('click', () => renderSystemState(state.systemState));
+    screenView.querySelector('[data-verify]')?.addEventListener('click', () => {
+      if ((state.step !== 'locked' && !state.submittedPayload) || checkInPending) return;
+      if (!confirm) { renderReconciliation(true); return; }
+      markPending(false); reset();
+    });
+    setConnection('Staff Verification', 'error'); updateProgress();
+  }
 
   function reset() {
     checkInGeneration++; checkInPending = false;
-    Object.assign(state, { step: 'customer', mode: 'walk-in', name: '', phone: '', email: '', device: '', service: '', notes: '', consent: false, category: 'Phone', brand: '', model: '', customBrand: '', customModel: '', preferredContact: 'Text', appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'customer', clientRequestId: null, submittedPayload: null });
+    Object.assign(state, blankCheckIn);
     setConnection(demoMode ? 'Demo Ready' : 'Ready to Check In', 'ready'); render(); announce('Check-in restarted.');
   }
 
   function requestReset() {
     if (checkInPending) { announce('Your check-in is still saving. Please wait.'); return; }
+    if (state.step === 'locked') { renderReconciliation(); return; }
     if (state.submittedPayload && state.step !== 'done') {
       renderSystemState('timeout', 'Your check-in needs confirmation. Choose Try Again to safely recover it, or ask our team to check Portal before starting another.');
       return;
@@ -221,10 +324,15 @@
   $('#staffButton').addEventListener('click', () => dialog.showModal());
   $('#closeStaffButton').addEventListener('click', () => dialog.close());
   $('#resetButton').addEventListener('click', () => { dialog.close(); requestReset(); });
-  $('#handoffButton').addEventListener('click', () => { dialog.close(); state.handoffReturnStep = state.step; state.step = 'handoff'; render(); announce('Staff assistance started.'); });
+  $('#handoffButton').addEventListener('click', () => {
+    dialog.close();
+    if (checkInPending) { announce('Your check-in is still saving.'); return; }
+    if (state.step === 'locked' || state.submittedPayload) { renderReconciliation(true); return; }
+    state.handoffReturnStep = state.step; state.step = 'handoff'; render(); announce('Staff assistance started.');
+  });
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && dialog.open) dialog.close(); });
-  if (debugMode) { $('#debugActions').hidden = false; $('#debugActions').querySelectorAll('[data-preview-state]').forEach((button) => button.addEventListener('click', () => { dialog.close(); state.step = 'device'; render(); window.setTimeout(() => renderSystemState(button.dataset.previewState), 0); })); }
+  if (debugMode) { $('#debugActions').hidden = false; $('#debugActions').querySelectorAll('[data-preview-state]').forEach((button) => button.addEventListener('click', () => { if (state.step === 'locked' || checkInPending || state.submittedPayload) return; dialog.close(); state.step = 'device'; render(); window.setTimeout(() => renderSystemState(button.dataset.previewState), 0); })); }
   document.querySelector('.brand').addEventListener('click', (event) => { event.preventDefault(); if (state.step !== 'customer') requestReset(); });
   reducedMotion.addEventListener?.('change', () => document.documentElement.dataset.reducedMotion = String(reducedMotion.matches));
   document.documentElement.dataset.reducedMotion = String(reducedMotion.matches);
@@ -232,19 +340,27 @@
   let lastActivity=Date.now(),successAt=0;
   const screensaver=$('#kioskScreensaver');
   function showScreensaver(){
-    if(checkInPending)return;
     dialog.close();
-    if(state.submittedPayload&&state.step!=='done'){
-      // Keep only the immutable retry payload; never show another visitor's details.
-      Object.assign(state,{name:'',phone:'',email:'',notes:'',device:'',service:'',brand:'',model:'',customBrand:'',customModel:''});
-      renderSystemState('timeout','A previous check-in needs confirmation. Please ask our team for help before starting another.');
+    if (state.submittedPayload || state.step === 'locked') {
+      // Only an in-flight continuation can resolve the previous attempt after concealment.
+      Object.assign(state, blankCheckIn, {step:'locked'});
+      liveRegion.textContent = '';
+      renderReconciliation();
     }else reset();
     screensaver.hidden=false;$('#kiosk-main').setAttribute('inert','');screensaver.focus();
   }
-  screensaver.addEventListener('click',()=>{screensaver.hidden=true;$('#kiosk-main').removeAttribute('inert');lastActivity=Date.now();if(state.submittedPayload)renderSystemState('timeout','A previous check-in needs confirmation. Please ask our team for help.');else render();});
+  screensaver.addEventListener('click',()=>{screensaver.hidden=true;$('#kiosk-main').removeAttribute('inert');lastActivity=Date.now();render();});
   const active=()=>{lastActivity=Date.now();};document.addEventListener('pointerdown',active);document.addEventListener('keydown',active);
-  window.setInterval(()=>{if(!screensaver.hidden||checkInPending)return;if(state.step==='done'){if(!successAt)successAt=Date.now();if(Date.now()-successAt>20000){successAt=0;showScreensaver();}}else{successAt=0;if(Date.now()-lastActivity>=120000)showScreensaver();}},1000);
+  window.setInterval(()=>{if(!screensaver.hidden)return;if(state.step==='done'){if(!successAt)successAt=Date.now();if(Date.now()-successAt>20000){successAt=0;showScreensaver();}}else{successAt=0;if(Date.now()-lastActivity>=120000)showScreensaver();}},1000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) showScreensaver(); });
+  window.addEventListener('pagehide', showScreensaver);
+  function connectionChanged() {
+    if (!screensaver.hidden || state.step === 'locked' || checkInPending) return;
+    if (['offline', 'timeout', 'error'].includes(state.systemState)) renderSystemState(state.systemState);
+  }
+  window.addEventListener('online', connectionChanged);
+  window.addEventListener('offline', connectionChanged);
   async function loadDeviceCatalog(){let timer;const controller=new AbortController();try{timer=window.setTimeout(()=>controller.abort(),5000);const client=window.supabaseClient;if(!client?.supabaseUrl||!client.supabaseKey)return;const response=await fetch(client.supabaseUrl+'/functions/v1/public-media?catalog=devices',{headers:{apikey:client.supabaseKey},signal:controller.signal});const data=await response.json();if(response.ok&&Array.isArray(data.models)&&data.models.length)deviceCatalog=data.models.filter(row=>row&&typeof row.name==='string'&&deviceOptions.includes(row.category));}catch{}finally{window.clearTimeout(timer);}}
+  if (resumePending()) state.step = 'locked';
   void loadDeviceCatalog();updateClock();window.setInterval(updateClock,30000);render();$('#kiosk-main').setAttribute('inert','');
 })();
-
