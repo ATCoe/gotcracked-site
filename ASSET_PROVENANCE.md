@@ -43,3 +43,9 @@ The five SVGs in `assets/etchings/` are original vector artwork drawn for this w
 - `assets/etchings/tablet.svg` - 1488 bytes - SHA-256 `c84c12bd3e6f10cc6bb26551da343a41bf9cb5e5cc62ea67564de8417d05ecd8`
 - `assets/etchings/computer.svg` - 1572 bytes - SHA-256 `5faa3585a8285e06f1976a2878e2a4daa394c3ac5e591f377a377f58adbcac90`
 - `assets/etchings/console.svg` - 1838 bytes - SHA-256 `2cad2cbe0d96aee77824f80778182407e54bbc9de7c262cbd0b9afd66f4d9321`
+
+## Student Pickup Illustration — December 5, 2026
+
+OpenAI image generation created the laptop bag, pickup route and location pin for the Student Pickup & Delivery page.
+
+- `assets/customer-art/student-pickup.webp` — 106600 bytes — SHA-256 `05f93cab3ed66d13f06b681f8edf63114b080d7ae27425c6eedc066e1b28b77a`

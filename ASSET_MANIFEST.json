@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-13",
+  "updatedAt": "2026-12-05",
   "kind": "Original GotCracked illustration suite with manufacturer references for device details",
   "images": [
     {
@@ -93,6 +93,18 @@
       "height": 675,
       "nativeAlpha": true,
       "alterations": "Proportionate resize and WebP encoding. Transparent backgrounds are generated with the artwork; CSS adds placement and shadow."
+    },
+    {
+      "path": "assets/customer-art/student-pickup.webp",
+      "subject": "Laptop bag with a pickup map and location pin",
+      "kind": "Generated brand illustration",
+      "generator": "OpenAI image generation",
+      "bytes": 106600,
+      "sha256": "05f93cab3ed66d13f06b681f8edf63114b080d7ae27425c6eedc066e1b28b77a",
+      "width": 800,
+      "height": 800,
+      "nativeAlpha": true,
+      "alterations": "Proportionate resize and WebP encoding with transparency."
     },
     {
       "path": "assets/customer-art/repair-care.webp",
