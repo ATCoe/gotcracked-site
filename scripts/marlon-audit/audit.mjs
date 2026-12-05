@@ -4,7 +4,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {chromium} from 'playwright';
-import {assessPage,coverageSummary,PUBLIC_SITE_ROUTES,VIEWPORTS} from './audit-core.mjs';
+import {assessPage,coverageSummary,isAnonymousProfileProbe,PUBLIC_SITE_ROUTES,VIEWPORTS} from './audit-core.mjs';
 
 const out=path.resolve(process.env.MARLON_AUDIT_OUT||'marlon-audit-artifacts');
 const siteBase=process.env.MARLON_SITE_URL||'https://gotcracked.co/';
@@ -41,11 +41,18 @@ try{
       for(const viewport of VIEWPORTS){
         const context=await browser.newContext({viewport:{width:viewport.width,height:viewport.height},serviceWorkers:'block'});
         const page=await context.newPage();
-        let pageErrors=0,failedFirstPartyRequests=0,firstPartyHttpErrors=0;
+        let pageErrors=0,failedFirstPartyRequests=0,firstPartyHttpErrors=0,anonymousProfileProbes=0;
         const firstParty=originOf(base);
         page.on('pageerror',()=>pageErrors++);
         page.on('requestfailed',request=>{if(new URL(request.url()).origin===firstParty)failedFirstPartyRequests++;});
-        page.on('response',response=>{const responseUrl=new URL(response.url());if(response.status()>=400&&responseUrl.origin===firstParty&&!(route==='/404.html'&&response.status()===404&&responseUrl.pathname.endsWith('/404.html')))firstPartyHttpErrors++;});
+        page.on('response',response=>{
+          const responseUrl=new URL(response.url()),status=response.status();
+          if(status<400||responseUrl.origin!==firstParty)return;
+          if(route==='/404.html'&&status===404&&responseUrl.pathname.endsWith('/404.html'))return;
+          const request=response.request();
+          if(isAnonymousProfileProbe({surface,route,pathname:responseUrl.pathname,status,method:request.method(),body:request.postData()}))anonymousProfileProbes++;
+          firstPartyHttpErrors++;
+        });
         const url=target(base,route);
         const screenshot=`${surface}-${safeName(route)}-${viewport.name}.png`;
         const screenshotFull=`${surface}-${safeName(route)}-${viewport.name}-full.png`;
@@ -59,7 +66,9 @@ try{
             const buttons=[...document.querySelectorAll('button,[role="button"]')].filter(visible);
             const name=el=>el.getAttribute('aria-label')||el.getAttribute('title')||el.innerText||el.textContent||el.querySelector('img')?.alt||'';
             const bodyWidth=Math.max(document.documentElement.scrollWidth,document.body?.scrollWidth||0);
+            const lookup=document.querySelector('#account-auth #lookup-form');
             return {
+              signedOutLookupVisible:!!lookup&&visible(lookup)&&document.querySelector('#account-dashboard')?.hidden===true,
               title:document.title.slice(0,180),hasMain:!!document.querySelector('main,[role="main"]'),
               horizontalOverflowPx:Math.max(0,bodyWidth-innerWidth),
               brokenImages:images.filter(img=>img.complete&&img.naturalWidth===0).length,
@@ -79,7 +88,7 @@ try{
             }
           }
           const result={surface,route,viewport:viewport.name,url,status:response?.status()||0,finalPath:new URL(page.url()).pathname,
-            ...dom,pageErrors,failedFirstPartyRequests,firstPartyHttpErrors,mobileMenuWorks,screenshot,screenshotFull};
+            ...dom,pageErrors,failedFirstPartyRequests,firstPartyHttpErrors:firstPartyHttpErrors-(dom.signedOutLookupVisible&&anonymousProfileProbes?1:0),mobileMenuWorks,screenshot,screenshotFull};
           pages.push(result);
         }catch(error){
           failures.push({surface,route,viewport:viewport.name,error:String(error?.message||error).slice(0,400)});

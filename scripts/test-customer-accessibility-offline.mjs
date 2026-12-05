@@ -37,7 +37,10 @@ const accountHover={...account,...declarations(forms,'.customer-account-page .ac
 const secondarySelector='body.gc-product:is(.pc-build-page,.learn-page,.privacy-page,.credits-page) main .button';
 const secondaryAction=declarations(secondary,secondarySelector);
 const secondaryHover={...secondaryAction,...declarations(secondary,secondarySelector+':hover')};
-const states={generic,genericHover,booking,bookingHover,account,accountHover,secondaryAction,secondaryHover};
+const chatCss=read('customer-chat.css');
+const chatLauncher=declarations(chatCss,'.gc-chat-launcher');
+const chatLauncherHover={...chatLauncher,...declarations(chatCss,'.gc-chat-launcher:hover')};
+const states={generic,genericHover,booking,bookingHover,account,accountHover,secondaryAction,secondaryHover,chatLauncher,chatLauncherHover};
 const ratios={};
 for(const [name,state] of Object.entries(states)) {
   const foreground=state.color==='#fff'?'#ffffff':state.color;
@@ -73,10 +76,10 @@ assert.equal(await publicResponse,response,'public navigation must retain networ
 assert.equal(network,1);
 
 for(const page of ['index.html','request.html','appointment.html','account.html','pc-build.html','learn.html','privacy.html','credits.html','404.html']) {
-  assert.match(read(page),/customer-design\.css\?v=20261205-dropdowns1/,`${page}: latest primary-action styles`);
+  assert.match(read(page),/customer-design\.css\?v=20261205-sitefinish1/,`${page}: latest primary-action styles`);
   if(['request.html','appointment.html','account.html'].includes(page))assert.match(read(page),/customer-forms-design\.css\?v=20261205-formlayout1/,`${page}: latest form-action styles`);
 }
 assert.match(read('privacy.html'),/AI-Assisted Custom PC Research/);
 assert.doesNotMatch(read('privacy.html'),/Ai-Assisted/);
-assert.match(read('customer-sw.js'),/shell-v20-customer-names/);
+assert.match(read('customer-sw.js'),/shell-v21-site-finish/);
 console.log(JSON.stringify({ok:true,enabledActionContrastMinimum:ratios,privateRouteCases:privatePaths.length,backend:'mocked',realRequests:0}));

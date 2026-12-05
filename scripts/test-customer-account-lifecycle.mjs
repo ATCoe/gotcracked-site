@@ -16,7 +16,7 @@ class Element{
  querySelectorAll(s){return s==='[data-account-action]'?this.buttons||[]:[];}closest(){return null;}
  set innerHTML(v){this.markup=v;this.onMarkup?.(v);}get innerHTML(){return this.markup||'';}
 }
-async function harness({signedIn=true,search='',initialProfileGate=null}={}){
+async function harness({signedIn=true,search='',initialProfileGate=null,desktop=false}={}){
  const elements=new Map(),cards=new Map(),documentHandlers=new Map(),timers=new Map(),calls=[],toasts=[],redirects=[],cookieEvents=[];let timerId=0,cookie='initial-cookie';
  const element=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
  for(const id of ['account-auth','account-dashboard','account-signout','account-session-actions','lookup-step','verify-step','lookup-form','verify-form','customer-code','customer-identifier','verify-channel','verify-instructions','verify-back','resend-code','refresh-account','retry-account-refresh','account-refresh-status','account-refresh-message','account-dialog','account-dialog-content','account-toast','active-repairs','repair-history','account-metrics','customer-greeting','customer-subtitle'])element(id);
@@ -30,10 +30,10 @@ async function harness({signedIn=true,search='',initialProfileGate=null}={}){
   }cards.set(id,list);
  };
  const handlers=new Map();handlers.set('profile',async()=>initialProfileGate?initialProfileGate.promise:signedIn?{status:200,data:{customer:{firstName:'Synthetic'},repairs:[structuredClone(repair)]}}:{status:401,data:{error:'Sign In'}});handlers.set('logout',async()=>({status:503,data:{error:'Connection Lost'}}));handlers.set('request_code',async()=>({status:200,data:{challengeId:'synthetic-challenge'}}));handlers.set('verify_code',async()=>({status:200,data:{ok:true}}));handlers.set('approve_estimate',async()=>({status:200,data:{message:'Decision Saved'}}));
- const context=vm.createContext({document:{head:new Element(),createElement:()=>new Element(),querySelector:s=>s.startsWith('#')?elements.get(s.slice(1))||null:null,querySelectorAll:s=>s==='.repair-card'?[...cards.values()].flat():[],addEventListener:(name,fn)=>documentHandlers.set(name,fn)},Element,console,Intl,URL,URLSearchParams,localStorage:{getItem:()=>null,removeItem(){}},location:{search,pathname:'/account',hash:'',assign:url=>redirects.push(url)},history:{replaceState(){}},matchMedia:()=>({matches:false}),setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id),confirm:()=>true,fetch:async(_url,options)=>{const request=JSON.parse(options.body);calls.push(request);const response=await handlers.get(request.action)?.(request);if(!response)throw Error('Unexpected Mock Action '+request.action);if(Object.hasOwn(response,'cookie')){cookie=response.cookie;cookieEvents.push({action:request.action,cookie});}return{ok:response.status>=200&&response.status<300,status:response.status,headers:{get:()=>null},json:async()=>response.data};}});
+ const context=vm.createContext({document:{head:new Element(),createElement:()=>new Element(),querySelector:s=>s.startsWith('#')?elements.get(s.slice(1))||null:null,querySelectorAll:s=>s==='.repair-card'?[...cards.values()].flat():[],addEventListener:(name,fn)=>documentHandlers.set(name,fn)},Element,console,Intl,URL,URLSearchParams,localStorage:{getItem:()=>null,removeItem(){}},location:{search,pathname:'/account',hash:'',assign:url=>redirects.push(url)},history:{replaceState(){}},matchMedia:()=>({matches:desktop}),setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id),confirm:()=>true,fetch:async(_url,options)=>{const request=JSON.parse(options.body);calls.push(request);const response=await handlers.get(request.action)?.(request);if(!response)throw Error('Unexpected Mock Action '+request.action);if(Object.hasOwn(response,'cookie')){cookie=response.cookie;cookieEvents.push({action:request.action,cookie});}return{ok:response.status>=200&&response.status<300,status:response.status,headers:{get:()=>null},json:async()=>response.data};}});
  vm.runInContext(executable,context);await flush();
  const action=id=>elements.get(id).listeners.get('click')({currentTarget:elements.get(id)}),submit=id=>elements.get(id).listeners.get('submit')({preventDefault(){},currentTarget:elements.get(id)});
- return{api:context.accountLifecycleTest,element,handlers,calls,toasts,redirects,timers,cookieEvents,getCookie:()=>cookie,action,submit,click:target=>documentHandlers.get('click')({target}),decisionButton:()=>[...cards.values()].flat()[0]?.buttons[0],runTimer(){const [id,fn]=[...timers].at(-1)||[];if(fn){timers.delete(id);fn();}},visible(id){for(let n=element(id);n;n=n.parentElement)if(n.hidden)return false;return true;}};
+ return{api:context.accountLifecycleTest,document:context.document,element,handlers,calls,toasts,redirects,timers,cookieEvents,getCookie:()=>cookie,action,submit,click:target=>documentHandlers.get('click')({target}),decisionButton:()=>[...cards.values()].flat()[0]?.buttons[0],runTimer(){const [id,fn]=[...timers].at(-1)||[];if(fn){timers.delete(id);fn();}},visible(id){for(let n=element(id);n;n=n.parentElement)if(n.hidden)return false;return true;}};
 }
 let checks=0;async function check(label,run){await run();checks++;console.log('PASS '+label);}
 for(const outcome of ['success','409','401'])await check('Old Estimate '+outcome+' Cannot Restore Hidden Records',async()=>{
@@ -117,6 +117,16 @@ await check('OlderProfileSuccessCannotOverwriteNewerVerifiedData',async()=>{
 await check('Old503DoesNotRestoreDashboardDuringNewIdentityLookup',async()=>{
  const h=await harness(),gate=deferred();h.handlers.set('profile',()=>gate.promise);const older=h.api.loadProfile({quiet:true});await flush();h.element('customer-identifier').value='new-person@example.invalid';const lookup=h.submit('lookup-form');await flush();
  gate.resolve({status:503,data:{error:'Obsolete Service Failure'}});await Promise.all([older,lookup]);assert.equal(h.api.getBundle(),null);assert.equal(h.element('account-dashboard').hidden,true);assert.equal(h.element('account-refresh-status').hidden,true);assert.equal(h.element('verify-step').hidden,false);
+});
+await check('Initial signed-out probe preserves existing keyboard focus',async()=>{
+ for(const desktop of [false,true]){
+  const gate=deferred(),h=await harness({signedIn:false,initialProfileGate:gate,desktop});
+  const menu=new Element();h.document.body=new Element();h.document.activeElement=menu;
+  h.element('customer-identifier').focus=()=>{h.document.activeElement=h.element('customer-identifier');};
+  gate.resolve({status:401,data:{error:'Sign In'}});await flush();
+  for(const callback of h.timers.values())callback();
+  assert.equal(h.document.activeElement,menu);
+ }
 });
 await check('Initial503CannotRevealUnverifiedRecords',async()=>{
  const gate=deferred(),h=await harness({signedIn:false,initialProfileGate:gate});gate.resolve({status:503,data:{error:'Unavailable'}});await flush();

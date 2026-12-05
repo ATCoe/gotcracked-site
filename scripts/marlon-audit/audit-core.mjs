@@ -10,6 +10,11 @@ export const VIEWPORTS = Object.freeze([
   {name:'mobile', width:390, height:844}
 ]);
 
+export function isAnonymousProfileProbe({surface,route,pathname,status,method,body}) {
+  return surface === 'customer_site' && route === '/account' && pathname === '/api/customer-account'
+    && status === 401 && method === 'POST' && body === '{"action":"profile"}';
+}
+
 export function assessPage(page) {
   const findings=[];
   const where={surface:page.surface, route:page.route, viewport:page.viewport};
