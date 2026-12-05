@@ -28,9 +28,9 @@
 <link href="styles.css?v=20261028-repair-system3" rel="stylesheet"/>
 <link href="request.css?v=20260826-production1" rel="stylesheet"/>
 <link href="customer-chat.css?v=20260924-human-handoff1" rel="stylesheet"/>
-<link href="/customer-design.css?v=20261113-circuit-etchings1" rel="stylesheet"/>
-<link href="/customer-forms-design.css?v=20261111-overhaul1" rel="stylesheet"/>
-<link rel="stylesheet" href="/customer-device-catalog.css?v=20261202-device-catalog1"/>
+<link href="/customer-design.css?v=20261205-dropdowns1" rel="stylesheet"/>
+<link href="/customer-forms-design.css?v=20261205-formlayout1" rel="stylesheet"/>
+<link rel="stylesheet" href="/customer-device-catalog.css?v=20261205-formlayout1"/>
 </head>
 <body class="gc-product request-page appointment-page customer-flow-page">
 <a class="skip-link" href="#main">Skip to Form</a>
@@ -43,9 +43,9 @@
 <input name="formStartedAt" type="hidden"/>
 <div class="form-step active">
 <h3>When Would You Like to Visit?</h3><p class="flow-step-description">A few details help us prepare for your visit.</p>
-<label>Your Name<input autocomplete="name" name="name" required/></label>
+<div class="two-fields"><label>First Name<input autocomplete="given-name" name="firstName" pattern=".*\S.*" required/></label><label>Last Name<input autocomplete="family-name" name="lastName" pattern=".*\S.*" required/></label></div>
 <div class="two-fields"><label>Email<input autocomplete="email" name="email" required type="email"/></label><label>Phone<input autocomplete="tel" name="phone" required type="tel"/></label></div>
-<label>Preferred Contact Method<select name="preferredContact"><option value="">No Preference</option><option>Call</option><option>Email</option></select></label>
+<label>Preferred Contact Method<select name="preferredContact"><option value="No Preference">No Preference</option><option value="Call">Phone Call</option><option value="Email">Email</option></select></label>
 <div class="two-fields"><label>Preferred Day<input name="date" required type="date"/></label><label>Preferred Time<select name="time" required disabled><option value="">Choose a Day First</option></select></label></div>
 <label>Device (Optional)<input name="device" placeholder="e.g. iPhone 15, laptop, game console"/></label>
 <label>What Do You Need Help With?<textarea name="service" placeholder="A Short Description Is Enough" required></textarea></label>
@@ -63,9 +63,9 @@
 <div aria-live="polite" class="toast" role="status"></div>
 <script crossorigin="anonymous" integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
 <script src="supabase.js?v=20260826-production1"></script>
-<script src="/app.js?v=20261204-intake-device2"></script>
+<script src="/app.js?v=20261205-customer-names1"></script>
 <script src="/customer-device-catalog.js?v=20261204-intake-device2"></script>
-<script src="customer-chat.js?v=20261029-chat-recovery1"></script>
+<script src="customer-chat.js?v=20261205-customer-names1"></script>
 <script src="store-hours.js?v=20261029-form-recovery1"></script>
 <script defer src="customer-pwa.js?v=20261030-draft-safe1"></script>
 </body>

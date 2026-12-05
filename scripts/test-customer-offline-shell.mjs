@@ -21,11 +21,11 @@ const cached={source:'synthetic cached asset'},network={ok:true,type:'basic',clo
 const rejections=[];const rejected=error=>rejections.push(error);process.on('unhandledRejection',rejected);
 try{
   context.caches.match=async()=>cached;
-  let response;handlers.fetch({request:{method:'GET',url:'https://gotcracked.co/customer-design.css?v=20261113-circuit-etchings1',destination:'style'},respondWith:promise=>response=promise});
+  let response;handlers.fetch({request:{method:'GET',url:'https://gotcracked.co/customer-design.css?v=20261205-dropdowns1',destination:'style'},respondWith:promise=>response=promise});
   assert.equal(await response,cached,'An offline update does not discard an available stylesheet');checks++;
   await new Promise(setImmediate);
   context.caches.match=async()=>undefined;context.fetch=async()=>network;context.caches.open=async()=>({put:async()=>{throw Error('Synthetic Storage Full');}});
-  handlers.fetch({request:{method:'GET',url:'https://gotcracked.co/app.js?v=20261128-customer-audit1',destination:'script'},respondWith:promise=>response=promise});
+  handlers.fetch({request:{method:'GET',url:'https://gotcracked.co/app.js?v=20261205-customer-names1',destination:'script'},respondWith:promise=>response=promise});
   assert.equal(await response,network,'Storage failure does not block a successful network response');checks++;
   await new Promise(setImmediate);
   assert.equal(rejections.length,0,'Offline refresh and cache quota failures do not leave unhandled promise rejections');checks++;

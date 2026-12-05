@@ -28,8 +28,8 @@
 <link href="styles.css?v=20261028-repair-system3" rel="stylesheet"/>
 <link href="request.css?v=20260826-production1" rel="stylesheet"/>
 <link href="customer-chat.css?v=20260924-human-handoff1" rel="stylesheet"/>
-<link href="pc-build.css?v=20260921-readable1" rel="stylesheet"/>
-<link href="/customer-design.css?v=20261113-circuit-etchings1" rel="stylesheet"/>
+<link href="pc-build.css?v=20261205-formlayout1" rel="stylesheet"/>
+<link href="/customer-design.css?v=20261205-dropdowns1" rel="stylesheet"/>
 <link href="/customer-secondary-design.css?v=20261111-overhaul1" rel="stylesheet"/>
 </head>
 <body class="gc-product pc-build-page">
@@ -167,10 +167,11 @@
 <h2>Where Should We Send Updates?</h2>
 <p class="pc-step-lede">We’ll save your request to the GotCracked lead queue. If automated verification is unavailable, our team can review it and follow up before any price is presented or parts are purchased.</p>
 <div class="pc-grid">
-<label class="full">Your Name<input autocomplete="name" name="customerName" required/></label>
+<label>First Name<input autocomplete="given-name" name="firstName" pattern=".*\S.*" required/></label>
+<label>Last Name<input autocomplete="family-name" name="lastName" pattern=".*\S.*" required/></label>
 <label>Email<input autocomplete="email" name="customerEmail" required type="email"/></label>
 <label>Phone<input autocomplete="tel" name="customerPhone" required type="tel"/></label>
-<label class="full">Preferred Contact Method<select name="preferredContact"><option>No Preference</option><option>Call</option><option>Email</option></select></label>
+<label class="full">Preferred Contact Method<select name="preferredContact"><option value="No Preference">No Preference</option><option value="Call">Phone Call</option><option value="Email">Email</option></select></label>
 <label class="pc-consent full"><input name="consent" required type="checkbox"/><span>I agree to be contacted about this custom PC request and understand that any estimate I receive is market-based, not a purchase contract. Component pricing and availability may change before I approve the final build. <a href="/privacy">Privacy Notice</a>.</span></label>
 </div>
 <div class="pc-nav"><button class="button button-ghost" data-back="" type="button">← Back</button><button class="button" type="submit">Submit Build Request →</button></div>
@@ -206,10 +207,10 @@
 <div aria-live="polite" class="toast" role="status"></div>
 <script crossorigin="anonymous" integrity="sha384-l8ah+VgaWtk1mvOe9VC+OirC6qHFF4yH7l7mKRidV9MSti3E9F463bMp6ZVN4kuC" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
 <script src="supabase.js?v=20260826-production1"></script>
-<script src="/app.js?v=20261128-customer-audit1"></script>
-<script src="customer-chat.js?v=20261029-chat-recovery1"></script>
+<script src="/app.js?v=20261205-customer-names1"></script>
+<script src="customer-chat.js?v=20261205-customer-names1"></script>
 <script src="store-hours.js?v=20261029-form-recovery1"></script>
 <script defer src="customer-pwa.js?v=20261030-draft-safe1"></script>
-<script src="pc-build.js?v=20261128-customer-audit1"></script>
+<script src="pc-build.js?v=20261205-customer-names1"></script>
 </body>
 </html>

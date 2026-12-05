@@ -74,7 +74,7 @@ html body.gc-product .button:disabled,html body.gc-product .button[aria-disabled
   select:not([multiple]):not([size])::picker(select) {
     max-inline-size:min(44rem,calc(100vw - 24px));max-block-size:min(60vh,28rem);
     overflow:auto;padding:4px;border:1px solid var(--line,#34475a);border-radius:10px;
-    background:var(--white,var(--surface,#fff));color:var(--ink,#152a40);
+    background:var(--surface,Canvas);color:var(--ink,CanvasText);
     box-shadow:0 12px 30px rgba(0,0,0,.2);
   }
   select:not([multiple]):not([size]) option {
@@ -82,8 +82,21 @@ html body.gc-product .button:disabled,html body.gc-product .button[aria-disabled
     padding:10px 12px;min-block-size:42px;block-size:auto;align-items:start;gap:10px;
   }
   select:not([multiple]):not([size]) option::checkmark {flex:none}
-  select:not([multiple]):not([size]) option:is(:hover,:focus-visible,:checked) {
-    background:var(--canvas,var(--raised,#eaf2fb));color:inherit;
-  }
+}
+/* Native menus and customizable pickers need the same foreground and surface. */
+select option,select optgroup {
+  color:var(--ink,CanvasText);background-color:var(--surface,Canvas);
+}
+select option:is(:hover,:focus-visible,:checked) {
+  color:var(--ink,CanvasText);background-color:var(--raised,ButtonFace);
+}
+select option:disabled,select optgroup:disabled,select optgroup:disabled option {
+  color:var(--muted,GrayText);background-color:var(--surface,Canvas);
+}
+@media (forced-colors:active) {
+  select,select option,select optgroup {color:CanvasText;background-color:Canvas}
+  select::picker(select) {color:CanvasText;background-color:Canvas;border-color:ButtonText}
+  select option:is(:hover,:focus-visible,:checked) {color:HighlightText;background-color:Highlight}
+  select option:disabled,select optgroup:disabled,select optgroup:disabled option {color:GrayText;background-color:Canvas}
 }
 

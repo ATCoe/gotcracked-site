@@ -68,7 +68,7 @@ let checks=0;const equal=(a,b,message)=>{assert.deepEqual(a,b,message);checks++;
 }
 equal(api.displayName(model('one','Samsung','Phone','Samsung Galaxy A54')),'Samsung Galaxy A54','Brand is not duplicated in submitted model text');
 for(const page of ['request.html','pickup.html','authorization.html','appointment.html']){
-  const html=fs.readFileSync(new URL('../'+page,import.meta.url),'utf8');assert.match(html,/customer-device-catalog\.js\?v=20261204-intake-device2/);assert.match(html,/customer-device-catalog\.css\?v=20261202-device-catalog1/);checks+=2;
+  const html=fs.readFileSync(new URL('../'+page,import.meta.url),'utf8');assert.match(html,/customer-device-catalog\.js\?v=20261204-intake-device2/);assert.match(html,/customer-device-catalog\.css\?v=20261205-formlayout1/);checks+=2;
 }
 {
   const sample=[

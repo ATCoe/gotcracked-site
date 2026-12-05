@@ -46,7 +46,7 @@ function fixture({storage = new Map(), online = true, invoke} = {}) {
     crypto:{randomUUID:()=>'47c684e4-1dcc-426e-8c34-db006c5ee9d3'}};
   vm.runInNewContext(withFixture,ctx);
   function seed() {
-    Object.assign(ctx.kiosk.state,{step:'device', name:'Private Fixture',phone:'5550100100',email:'fixture@example.invalid',
+    Object.assign(ctx.kiosk.state,{step:'device', firstName:'Private',lastName:'Fixture',phone:'5550100100',email:'fixture@example.invalid',
       device:'Lenovo Test',service:'Diagnostics',category:'Laptop',brand:'Lenovo',model:'Test',consent:true,notes:'Sensitive fixture'});
   }
   async function flush() { for(let i=0;i<12;i++) await Promise.resolve(); }
@@ -60,13 +60,13 @@ function fixture({storage = new Map(), online = true, invoke} = {}) {
   };
 }
 function privateFieldsCleared(f) {
-  for (const field of ['name','phone','email','notes','device','model','customModel']) assert.equal(f.api.state[field],'');
+  for (const field of ['firstName','lastName','phone','email','notes','device','model','customModel']) assert.equal(f.api.state[field],'');
   assert.equal(f.api.state.submittedPayload,null); assert.equal(f.api.state.receipt,null);
   assert.doesNotMatch(f.node('#screenView').innerHTML,/fixture@example|Private Fixture|Sensitive fixture|5550100100|data-retry/);
 }
 {
   const f=fixture();f.wake();f.seed();
-  f.advance(119999);assert.equal(f.api.state.name,'Private Fixture');
+  f.advance(119999);assert.equal(f.api.state.firstName,'Private');assert.equal(f.api.state.lastName,'Fixture');
   f.advance(1);privateFieldsCleared(f);assert.ok(f.node('#kiosk-main').attrs.has('inert'));
   f.wake();assert.equal(f.api.state.step,'customer');assert.ok(!f.node('#kiosk-main').attrs.has('inert'));
 }

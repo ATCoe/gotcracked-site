@@ -1,5 +1,5 @@
 /* GotCracked customer PWA: cache the public shell only. Repair accounts and APIs stay network-only. */
-const CACHE_NAME = 'gotcracked-customer-shell-v19-execution-audit';
+const CACHE_NAME = 'gotcracked-customer-shell-v20-customer-names';
 const PUBLIC_SHELL = [
   '/',
   '/index.html',
@@ -9,11 +9,11 @@ const PUBLIC_SHELL = [
   '/privacy.html',
   '/styles.css',
   '/hardening.css',
-  '/customer-design.css?v=20261113-circuit-etchings1',
+  '/customer-design.css?v=20261205-dropdowns1',
   '/customer-chat.css?v=20260924-human-handoff1',
   '/supabase.js?v=20260826-release3',
-  '/app.js?v=20261128-customer-audit1',
-  '/customer-chat.js?v=20261029-chat-recovery1',
+  '/app.js?v=20261205-customer-names1',
+  '/customer-chat.js?v=20261205-customer-names1',
   '/store-hours.js?v=20261029-form-recovery1',
   '/customer-pwa.js?v=20261030-draft-safe1',
   '/customer-pwa.js',

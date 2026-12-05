@@ -17,11 +17,19 @@
   let deviceCatalog = window.GOTCRACKED_KIOSK_MODELS || [];
 
   const state = {
-    step: 'customer', mode: 'walk-in', name: '', phone: '', email: '', device: '', service: '', notes: '', consent: false,
+    step: 'customer', mode: 'walk-in', firstName: '', lastName: '', phone: '', email: '', device: '', service: '', notes: '', consent: false,
     category: 'Phone', brand: '', model: '', customBrand: '', customModel: '', preferredContact: 'Text', appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'customer', clientRequestId: null, submittedPayload: null
   };
 
   const blankCheckIn = Object.freeze({...state});
+  function missingName(){
+    if(!state.firstName.trim())return 'firstName';
+    if(!state.lastName.trim())return 'lastName';
+    return '';
+  }
+  function showNameError(name){
+    showInlineError(name==='firstName'?'Enter your first name.':'Enter your last name.',$('#customerForm').elements[name]);
+  }
   function checkInDevice() {
     const manufacturer=state.brand==='Not Listed / Not Sure'?state.customBrand.trim():state.brand;
     const selected=state.model==='Not Listed / Not Sure'?state.customModel.trim():state.model;
@@ -102,22 +110,31 @@
 
   function renderCustomer() {
     setHeading('STEP 1 OF 2', 'Your Contact Details');
-    screenView.innerHTML = `<p class="screen-intro">Your name and phone number are all we need to begin.</p><form class="kiosk-form" id="customerForm" novalidate autocomplete="off"><div class="form-grid">
-      <label class="field"><span>Full Name</span><input name="name" autocomplete="off" maxlength="160" required value="${escapeHtml(state.name)}" /></label>
+    screenView.innerHTML = `<p class="screen-intro">Enter your first name, last name, and phone number to begin.</p><form class="kiosk-form" id="customerForm" novalidate autocomplete="off"><div class="form-grid">
+      <label class="field"><span>First Name</span><input name="firstName" autocomplete="off" maxlength="80" required value="${escapeHtml(state.firstName)}" /></label>
+      <label class="field"><span>Last Name</span><input name="lastName" autocomplete="off" maxlength="80" required value="${escapeHtml(state.lastName)}" /></label>
       <label class="field"><span>Phone Number</span><input name="phone" type="tel" inputmode="tel" autocomplete="off" maxlength="40" required value="${escapeHtml(state.phone)}" /></label>
       <label class="field"><span>Preferred Contact</span><select name="preferredContact">${['Text','Call','Email'].map(value=>'<option value="'+value+'" '+(state.preferredContact===value?'selected':'')+'>'+({Text:'Text Message',Call:'Phone Call',Email:'Email'}[value])+'</option>').join('')}</select></label>
       <label class="field"><span>Email <small>(Optional Unless You Choose Email)</small></span><input name="email" autocomplete="off" inputmode="email" type="email" maxlength="160" value="${escapeHtml(state.email)}" /></label>
       </div>${state.mode==='appointment'?'<label class="field"><span>Appointment Reference (Optional)</span><input name="appointment" maxlength="80" value="'+escapeHtml(state.appointment)+'" /></label>':''}
       <div class="form-actions"><button class="button button-primary" type="submit">Continue</button></div></form>`;
     const form=$('#customerForm');
-    form.addEventListener('input',event=>{if(event.target.name in state)state[event.target.name]=event.target.value;});
+    form.addEventListener('input',event=>{
+      const input=event.target;
+      if(input.name in state)state[input.name]=input.value;
+      if(input.hasAttribute('aria-invalid')){
+        input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
+        screenView.querySelector('.inline-error')?.remove();
+      }
+    });
     form.addEventListener('change',event=>{if(event.target.name in state)state[event.target.name]=event.target.value;form.elements.email.required=state.preferredContact==='Email';});
     form.elements.email.required=state.preferredContact==='Email';
     form.addEventListener('submit',event=>{
-      event.preventDefault();for(const name of ['name','phone','email','appointment','preferredContact'])if(form.elements[name])state[name]=form.elements[name].value.trim();
+      event.preventDefault();for(const name of ['firstName','lastName','phone','email','appointment','preferredContact'])if(form.elements[name])state[name]=form.elements[name].value.trim();
+      const missing=missingName();if(missing)return showNameError(missing);
       const digits=state.phone.replace(/\D/g,'');
-      if(!state.name||digits.length<7||digits.length>15)return showInlineError('Enter your name and a valid phone number.');
-      if((state.email||state.preferredContact==='Email')&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email))return showInlineError('Enter a valid email address, or choose Text Message or Phone Call.');
+      if(digits.length<7||digits.length>15)return showInlineError('Enter a valid phone number.',form.elements.phone);
+      if((state.email||state.preferredContact==='Email')&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email))return showInlineError('Enter a valid email address, or choose Text Message or Phone Call.',form.elements.email);
       state.step='device';render();
     });bindBack();
   }
@@ -148,7 +165,7 @@
     setHeading('CHECK-IN COMPLETE', 'You’re in the queue');
     const receipt = state.receipt || { reference: 'GC-DEMO', eta: 'Staff will confirm' };
     screenView.innerHTML = `
-      <div class="confirmation" role="status"><div class="success-orbit"><span>${icon('check')}</span></div><p class="confirmation-lead">Thanks, ${escapeHtml(state.name.split(' ')[0] || 'there')}.</p><p class="screen-intro">${receipt.demo ? 'Demo confirmation only. No request was sent.' : 'We’ve sent your request to the Blacksburg service desk. Keep this receipt for updates.'}</p>
+      <div class="confirmation" role="status"><div class="success-orbit"><span>${icon('check')}</span></div><p class="confirmation-lead">Thanks, ${escapeHtml(state.firstName || 'there')}.</p><p class="screen-intro">${receipt.demo ? 'Demo confirmation only. No request was sent.' : 'We’ve sent your request to the Blacksburg service desk. Keep this receipt for updates.'}</p>
         <div class="receipt-card"><div class="receipt-top"><span>WORK ORDER</span><strong>${escapeHtml(receipt.reference)}</strong></div><div class="receipt-main"><div><small>Repair</small><strong>${escapeHtml(state.service)}</strong></div><div><small>Next step</small><strong>${escapeHtml(receipt.eta)}</strong></div></div><div class="receipt-meta"><span>${escapeHtml(state.device)}</span><span>${state.mode === 'appointment' ? 'Appointment check-in' : 'Walk-in check-in'}</span></div></div>
         <div class="status-steps"><div class="status-step done"><span>${icon('check')}</span><span>Work order created</span></div><div class="status-step current"><span>2</span><span>Technician review</span></div><div class="status-step"><span>3</span><span>Repair update</span></div></div>
         <div class="confirmation-actions"><button class="button button-primary" type="button" data-return>Return to start</button><button class="button button-secondary" type="button" data-staff>Talk to staff</button></div>
@@ -158,7 +175,7 @@
 
   function renderHandoff() {
     setHeading('STAFF ASSISTANCE', 'A Team Member Is Helping');
-    screenView.innerHTML = `<div class="handoff-screen"><div class="handoff-icon">${icon('phone')}</div><h3>Review this check-in together.</h3><p class="screen-intro">Confirm the customer and repair details, then continue. Add any private staff notes in Portal after the request is received.</p><div class="handoff-summary"><div><small>Customer</small><strong>${escapeHtml(state.name || 'Not entered yet')}</strong><span>${state.phone ? escapeHtml(state.phone) + ' · ' + escapeHtml(state.email) : 'Details will appear after entry.'}</span></div><div><small>Repair</small><strong>${escapeHtml(state.service || 'Not selected yet')}</strong><span>${escapeHtml(state.device || 'Choose a device during check-in.')}</span></div></div><div class="form-actions"><button class="button button-secondary" type="button" data-back>Back to Check-In</button><button class="button button-primary" type="button" data-continue>Continue With Staff ${icon('arrow')}</button></div></div>`;
+    screenView.innerHTML = `<div class="handoff-screen"><div class="handoff-icon">${icon('phone')}</div><h3>Review this check-in together.</h3><p class="screen-intro">Confirm the customer and repair details, then continue. Add any private staff notes in Portal after the request is received.</p><div class="handoff-summary"><div><small>Customer</small><strong>${escapeHtml([state.firstName,state.lastName].filter(Boolean).join(' ') || 'Not entered yet')}</strong><span>${state.phone ? escapeHtml(state.phone) + ' · ' + escapeHtml(state.email) : 'Details will appear after entry.'}</span></div><div><small>Repair</small><strong>${escapeHtml(state.service || 'Not selected yet')}</strong><span>${escapeHtml(state.device || 'Choose a device during check-in.')}</span></div></div><div class="form-actions"><button class="button button-secondary" type="button" data-back>Back to Check-In</button><button class="button button-primary" type="button" data-continue>Continue With Staff ${icon('arrow')}</button></div></div>`;
     const returnToCheckIn = () => { if (state.submittedPayload && ['timeout','error'].includes(state.systemState)) { renderSystemState(state.systemState); return; } state.step = state.handoffReturnStep || 'customer'; announce('Continue the check-in with staff.'); render(); };
     screenView.querySelector('[data-continue]').addEventListener('click', returnToCheckIn);
     screenView.querySelector('[data-back]').addEventListener('click', returnToCheckIn);
@@ -177,16 +194,22 @@
     if (back) back.addEventListener('click', () => { const index = steps.indexOf(state.step); state.step = steps[Math.max(0, index - 1)]; render(); });
   }
 
-  function showInlineError(message) {
+  function showInlineError(message,field) {
     let error = screenView.querySelector('.inline-error');
     if (!error) { error = document.createElement('div'); error.className = 'inline-error'; error.setAttribute('role', 'alert'); screenView.prepend(error); }
-    error.textContent = message; announce(message); error.focus();
+    error.id='kioskFormError';error.textContent=message;
+    if(field){
+      for(const previous of screenView.querySelectorAll('[aria-invalid="true"]')){
+        previous.removeAttribute('aria-invalid');previous.removeAttribute('aria-describedby');
+      }
+      field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby',error.id);field.focus();
+    }else{error.tabIndex=-1;error.focus();}
   }
 
   function setConnection(label, kind) { const el = $('#connectionState'); el.textContent = label; el.dataset.state = kind || 'ready'; }
 
   async function intakePayload() {
-    const names=state.name.split(/\s+/).filter(Boolean),firstName=names.shift()||'Customer',lastName=names.join(' ');
+    const firstName=state.firstName.trim(),lastName=state.lastName.trim();
     const issue=[state.service,state.notes?'Customer notes: '+state.notes:'',state.appointment?'Appointment reference: '+state.appointment:''].filter(Boolean).join('\n\n');
     return {companyWebsite:'',formStartedAt:String(Date.now()-3000),clientRequestId:state.clientRequestId||(state.clientRequestId=crypto.randomUUID()),serviceMode:'drop_off',deviceType:state.category||state.device,model:state.device,...checkInDevice(),repairType:state.service,issue,firstName,lastName,phone:state.phone,email:state.email,preferredContact:state.preferredContact||'Text',timing:'Customer is at the shop. Staff review is next.',consent:'on',source:'gotcracked-kiosk'};
   }
@@ -225,6 +248,10 @@
 
   async function submitCheckIn() {
     if (checkInPending || state.step === 'locked' || state.step === 'done') return;
+    if(!state.submittedPayload){
+      const missing=missingName();
+      if(missing){state.step='customer';state.systemState='ready';render();showNameError(missing);return;}
+    }
     if (!demoMode && globalThis.navigator?.onLine === false) {
       state.systemState = 'offline'; renderSystemState('offline'); return;
     }
@@ -244,7 +271,7 @@
         if (state.step === 'locked') { reset(); return; }
         state.step = error.checkContact ? 'customer' : 'device';
         state.systemState = 'ready'; render();
-        showInlineError(error.checkContact ? 'Check your name and phone number, or ask the counter team for help.' :
+        showInlineError(error.checkContact ? 'Check your first name, last name, and phone number, or ask the counter team for help.' :
           'This check-in was not saved. Review your details and try again.');
         return;
       }

@@ -34,7 +34,9 @@
     startResearch();
     try{
       if(!window.supabaseClient?.functions)throw new Error('The build request service is temporarily unavailable. Please try again later.');
-      const payload=Object.fromEntries(new FormData(form));sent=true;
+      const payload=Object.fromEntries(new FormData(form));
+      payload.firstName=payload.firstName.trim();payload.lastName=payload.lastName.trim();
+      payload.customerName=[payload.firstName,payload.lastName].join(' ');sent=true;
       const {data,error:fnError}=await window.supabaseClient.functions.invoke('custom-pc-build',{body:payload});
       if(fnError||!data?.ok){
         let detail=data?.error;

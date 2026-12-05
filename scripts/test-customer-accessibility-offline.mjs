@@ -20,6 +20,14 @@ function declarations(css, selector) {
 const rgb=hex=>hex.slice(1).match(/../g).map(value=>parseInt(value,16));
 const luminance=channels=>channels.map(value=>value/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
 const contrast=(a,b)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
+const palette=declarations(design.replace(/\/\*[\s\S]*?\*\//g,''),':root');
+for(const [foreground,background] of [['--ink','--surface'],['--ink','--raised'],['--muted','--surface']]){
+  assert.ok(contrast(rgb(palette[foreground]),rgb(palette[background]))>=4.5,'Readable dropdown choices: '+foreground+' on '+background);
+}
+const picker=design.match(/select:not\(\[multiple\]\):not\(\[size\]\)::picker\(select\)\s*\{[^}]*overflow:auto[^}]*\}/)?.[0];
+assert.match(picker,/background:var\(--surface,Canvas\);color:var\(--ink,CanvasText\)/);
+assert.match(design,/select option,select optgroup\s*\{\s*color:var\(--ink,CanvasText\);background-color:var\(--surface,Canvas\)/);
+assert.match(design,/@media \(forced-colors:active\)[\s\S]+color:HighlightText;background-color:Highlight[\s\S]+color:GrayText;background-color:Canvas/);
 const generic=declarations(design,'html body.gc-product .button');
 const genericHover={...generic,...declarations(design,'html body.gc-product .button:hover')};
 const booking=declarations(forms,'html body.customer-flow-page .booking-form .button');
@@ -65,10 +73,10 @@ assert.equal(await publicResponse,response,'public navigation must retain networ
 assert.equal(network,1);
 
 for(const page of ['index.html','request.html','appointment.html','account.html','pc-build.html','learn.html','privacy.html','credits.html','404.html']) {
-  assert.match(read(page),/customer-design\.css\?v=20261113-circuit-etchings1/,`${page}: latest primary-action styles`);
-  if(['request.html','appointment.html','account.html'].includes(page))assert.match(read(page),/customer-forms-design\.css\?v=20261111-overhaul1/,`${page}: latest form-action styles`);
+  assert.match(read(page),/customer-design\.css\?v=20261205-dropdowns1/,`${page}: latest primary-action styles`);
+  if(['request.html','appointment.html','account.html'].includes(page))assert.match(read(page),/customer-forms-design\.css\?v=20261205-formlayout1/,`${page}: latest form-action styles`);
 }
 assert.match(read('privacy.html'),/AI-Assisted Custom PC Research/);
 assert.doesNotMatch(read('privacy.html'),/Ai-Assisted/);
-assert.match(read('customer-sw.js'),/shell-v19-execution-audit/);
+assert.match(read('customer-sw.js'),/shell-v20-customer-names/);
 console.log(JSON.stringify({ok:true,enabledActionContrastMinimum:ratios,privateRouteCases:privatePaths.length,backend:'mocked',realRequests:0}));
