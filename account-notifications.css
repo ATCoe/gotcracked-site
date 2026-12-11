@@ -1,0 +1,20 @@
+.account-update-preferences{margin-top:28px;padding:24px;border:1px solid var(--account-border,#2a405b);border-radius:18px;background:var(--account-card,#101e30);color:var(--account-text,#edf4ff)}
+.account-update-preferences h2{margin:0 0 10px;font-size:1.35rem;line-height:1.3}
+.account-update-preferences>p,.account-update-hints p{color:var(--account-muted,#b0c0d6);line-height:1.6;margin:0 0 18px}
+.account-update-grid{display:grid;gap:12px}
+.account-update-head,.account-update-row{display:grid;grid-template-columns:minmax(160px,1fr) 84px 84px;gap:16px;align-items:center}
+.account-update-head{font-size:.85rem;color:var(--account-muted,#b0c0d6)}
+.account-update-head span:not(:first-child){text-align:center}
+.account-update-row{padding:12px 0;border-top:1px solid #29405b}
+.account-update-row strong{font-size:.95rem;line-height:1.5;overflow-wrap:anywhere}
+.account-update-row label{min-height:44px;display:flex;gap:10px;align-items:center;justify-content:center;cursor:pointer}
+.account-update-row input{width:22px;height:22px;min-width:22px;accent-color:#58a6ff;cursor:pointer}
+.account-update-row input:disabled{opacity:.45;cursor:not-allowed}
+.account-update-channel{display:none}
+.account-update-hints{margin-top:18px;display:grid;gap:8px}
+.account-update-hints p{font-size:.85rem;margin:0}
+.account-update-actions{margin-top:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.account-update-actions button{min-height:46px;padding:11px 18px;border:1px solid #4388d2;border-radius:10px;background:#1c6dbd;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.account-update-actions [role="status"]{margin:0;line-height:1.5;color:#b7d9ff;flex:1 1 180px}
+.account-update-preferences :is(button,input):focus-visible{outline:3px solid #91c8ff;outline-offset:4px}
+@media(max-width:560px){.account-update-preferences{padding:20px}.account-update-head{display:none}.account-update-row{grid-template-columns:1fr 1fr;gap:8px 16px;padding:16px 0}.account-update-row>strong{grid-column:1/-1}.account-update-channel{display:inline}.account-update-row label{justify-content:flex-start}}

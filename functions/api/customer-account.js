@@ -7,6 +7,7 @@ const ALLOWED_ACTIONS = new Set([
   'request_code',
   'verify_code',
   'profile',
+  'notification_preferences',
   'create_payment_checkout',
   'approve_estimate',
   'decline_estimate',

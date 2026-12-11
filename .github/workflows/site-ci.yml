@@ -55,6 +55,7 @@ jobs:
       - name: Customer account lifecycle and form update safety
         run: |
           node scripts/test-customer-account-lifecycle.mjs
+          node scripts/test-customer-repair-details.mjs
           node scripts/test-customer-pwa-update.mjs
 
       - name: Customer account code request guidance
@@ -227,3 +228,14 @@ jobs:
 
           print('Public site integrity checks passed.')
 
+
+  marlon-engine-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/test-marlon-engine-request.mjs
+      - run: node scripts/test-marlon-execution-workflow.mjs
+      - run: node scripts/test-marlon-planner-probe.mjs

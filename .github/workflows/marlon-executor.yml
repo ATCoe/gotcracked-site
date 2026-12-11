@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "scripts/marlon-executor.mjs"
+      - "scripts/marlon-engine-request.mjs"
       - ".github/workflows/marlon-executor.yml"
 
 permissions:
@@ -20,6 +21,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  planner-probe:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify authenticated planner with a synthetic edit (no ticket or source writes)
+        run: node scripts/marlon-executor.mjs probe
+
   wake-on-executor-update:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -37,7 +53,8 @@ jobs:
             -d '{"ref":"main"}'
 
   execute-one-ticket:
-    if: github.event_name != 'push'
+    needs: planner-probe
+    if: always() && !cancelled() && github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || needs['planner-probe'].result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
