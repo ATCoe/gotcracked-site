@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { MARLON_ENGINE, engineRequest } from './marlon-engine-request.mjs';
 
 const AUDIENCE='gotcracked-marlon-executor';
 const BRIDGE='https://uvpmmbioerejeyybfntb.supabase.co/functions/v1/marlon-executor-bridge';
-const PLANNER='https://crackwave-ai.austncoe.workers.dev/executor/plan';
+const PLANNER=`${MARLON_ENGINE}/executor/plan`;
 const STATE='.marlon-executor-state.json';
 const REPO='ATCoe/gotcracked-site';
 const LIVE='https://gotcracked.co';
@@ -33,6 +34,7 @@ async function oidc(){
   return body.value;
 }
 async function post(url,token,body){
+  if(url===PLANNER) return engineRequest(url,token,body);
   const res=await fetch(url,{
     method:'POST',
     headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
@@ -198,7 +200,7 @@ async function prepare(){
     fs.writeFileSync(STATE,JSON.stringify({runId,ticketId:ticket.id,ticketNumber:ticket.ticket_number,baseSha:git('rev-parse','HEAD'),diagnosis:plan.diagnosis||'',patchSummary,changedPaths:changed,verificationPlan:plan.verification||[],changeSize:['small','medium','large'].includes(plan.changeSize)?plan.changeSize:'small',featureUpdate:plan.featureUpdate===true,architectureImpact:String(plan.architectureImpact||'neutral'),preservedCapabilities:Array.isArray(plan.preservedCapabilities)?plan.preservedCapabilities:[]},null,2));
     output('has_work','true'); output('audit_only','false');
   }catch(error){
-    await report(token,runId,'failed',{error:String(error?.message||error)}).catch(()=>{});
+    await report(token,runId,'failed',{error:String(error?.message||error),metadata:{transient_failure:error?.transient===true&&heartbeatStage==='diagnosing',retry_reason:error?.transient===true?'inference-service-unavailable':null}}).catch(()=>{});
     throw error;
   }
 }
@@ -311,6 +313,21 @@ async function complete(){
     throw error;
   }
 }
+async function probe(){
+  const token=await oidc();
+  const fixture='export const label = "Notifcations";\n';
+  const filename='marlon-planner-probe-fixture.js';
+  const result=await post(PLANNER,token,{
+    ticket:{id:'00000000-0000-4000-8000-000000000001',ticket_number:0,surface:'portal',title:'Synthetic planner health probe: correct label spelling',description:'In the supplied synthetic fixture only, change Notifcations to Notifications. Return exactly one uniquely anchored edit for that file. This is a read-only capability probe; no ticket, repository file, deployment or business record will be changed.'},
+    candidates:[{path:filename,content:fixture}],workflow:'general-purpose-engineering',requiredStages:['inspect','understand','plan']
+  });
+  const edits=result.plan?.edits;
+  if(!Array.isArray(edits)||edits.length!==1)throw Error('Planner probe did not return the one requested synthetic edit.');
+  const edit=edits[0],find=String(edit.find||'');
+  if(edit.path!==filename||!find||fixture.split(find).length!==2||fixture.replace(find,String(edit.replace??''))!==fixture.replace('Notifcations','Notifications'))throw Error('Planner probe returned an invalid synthetic edit.');
+  console.log(JSON.stringify({ok:true,capability:'authenticated-source-planning',model:String(result.model||'unknown'),synthetic:true,ticket_writes:0,source_writes:0}));
+}
+
 async function fail(message){
   if(!fs.existsSync(STATE)) return;
   const state=JSON.parse(fs.readFileSync(STATE,'utf8'));
@@ -320,7 +337,8 @@ async function fail(message){
 
 const command=process.argv[2]||'prepare';
 try{
-  if(command==='prepare') await prepare();
+  if(command==='probe') await probe();
+  else if(command==='prepare') await prepare();
   else if(command==='checks') await checks(process.argv[3]);
   else if(command==='complete') await complete();
   else if(command==='fail') await fail(process.argv.slice(3).join(' '));

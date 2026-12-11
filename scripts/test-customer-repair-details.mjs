@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const source=fs.readFileSync(new URL('../customer-account.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../account.css',import.meta.url),'utf8');
+const start=source.indexOf('function repairLineItemsMarkup('),end=source.indexOf('function repairCard(',start);
+assert.ok(start>0&&end>start);
+const context={esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+money:v=>'$'+(Number(v)/100).toFixed(2),dateTime:v=>v,humanLabel:v=>v};
+vm.runInNewContext(source.slice(start,end)+'\nthis.details=repairLineItemsMarkup;this.timeline=repairTimelineMarkup;',context);
+const line={description:'Display <script>alert(1)</script>',quantity:2,lineTotalCents:5000,unitCostCents:800,supplier:'private-vendor'};
+let markup=context.details({lineItems:[line]});
+assert.match(markup,/Quantity: 2/);assert.match(markup,/\$50\.00/);assert.match(markup,/&lt;script&gt;/);
+assert.doesNotMatch(markup,/<script>|private-vendor|unitCost|800/);
+assert.equal(context.details({status:'awaiting_approval',lineItems:[line]}),'','unapproved quote is displayed as its own saved revision');
+assert.equal(context.details({actions:{canApprove:true},lineItems:[line]}),'');
+assert.equal(context.details({lineItems:[]}), '');
+markup=context.details({lineItems:[line],receipt:{lineItems:[{description:'Saved receipt part',quantity:1,line_total_cents:4000}]}});
+assert.match(markup,/Saved receipt part/);assert.match(markup,/\$40\.00/);assert.doesNotMatch(markup,/Display|50\.00/);
+const event={type:'Repair Update',message:'Device <img src=x onerror=alert(1)> ready',createdAt:'2026-12-11T18:00:00Z'};
+markup=context.timeline({checkedInAt:'2026-12-10T10:00:00Z',events:[event,{type:'Earlier',message:'Started',createdAt:'2026-12-11T12:00:00Z'},event,{message:'Bad time',createdAt:'invalid'}]});
+assert.ok(markup.indexOf('Checked In')<markup.indexOf('Earlier'));assert.ok(markup.indexOf('Earlier')<markup.indexOf('Repair Update'));
+assert.equal((markup.match(/Device /g)||[]).length,1);assert.doesNotMatch(markup,/Bad time|<img/);assert.match(markup,/&lt;img/);
+assert.equal(context.timeline({events:[]}), '');
+markup=context.timeline({checkedInAt:'2026-12-10T10:00:00Z',approvedAt:'2026-12-11T10:00:00Z',pickupAt:'2026-12-12T10:00:00Z',completedAt:'invalid'});
+assert.ok(markup.indexOf('Checked In')<markup.indexOf('Estimate Approved'));assert.ok(markup.indexOf('Estimate Approved')<markup.indexOf('Device Collected'));assert.doesNotMatch(markup,/Repair Complete/);
+assert.match(source,/repairLineItemsMarkup\(r\)\}\$\{repairTimelineMarkup\(r\)/,'both details render for active and archived records');
+for(const token of ['.repair-line-details','.repair-timeline','overflow-wrap:anywhere','@media(max-width:620px)'])assert.ok(css.includes(token));
+console.log('PASS actual customer detail renderers: timeline ordering/deduplication, escaping, quote/receipt state, parts prices and responsive styles.');

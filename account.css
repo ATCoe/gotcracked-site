@@ -31,3 +31,13 @@
 .account-refresh-status{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 24px;padding:16px 18px;border:1px solid #846c3d;border-radius:12px;background:#282416;color:#f4e6c6}
 .account-refresh-status strong{font-size:.9rem}.account-refresh-status p{margin:5px 0 0;color:#d5c7a9;font-size:.84rem;line-height:1.5}.account-refresh-status button{flex:0 0 auto;min-height:44px}
 @media(max-width:600px){.account-refresh-status{align-items:flex-start;flex-direction:column;gap:12px}.account-refresh-status button{align-self:flex-start}}
+
+/* Customer-visible line items and activity use the same room as the repair card. */
+.repair-line-details,.repair-timeline{margin-top:18px;padding:16px 18px;border:1px solid #29435e;border-radius:12px;background:#0b1a2b;min-width:0}
+.repair-line-details summary,.repair-timeline summary{font-weight:750;color:#eaf2ff;cursor:pointer;min-height:24px;line-height:1.5}
+.repair-line-details p{margin:12px 0;color:#a8bdd3;font-size:.8rem;line-height:1.6}
+.repair-line-details ul,.repair-timeline ol{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px}
+.repair-line-details li{display:flex;align-items:start;justify-content:space-between;gap:18px;padding:0 0 12px;border-bottom:1px solid #243951;font-size:.86rem}
+.repair-line-details li:last-child{padding-bottom:0;border-bottom:0}.repair-line-details li>span{min-width:0;overflow-wrap:anywhere}.repair-line-details small{display:block;color:#9db2ca;margin-top:5px}.repair-line-details strong{white-space:nowrap;flex:0 0 auto}
+.repair-timeline li{padding-left:15px;border-left:2px solid #315e88;min-width:0}.repair-timeline time{display:block;color:#98afc9;font-size:.75rem;margin-bottom:5px}.repair-timeline strong{display:block;font-size:.86rem;color:#d9e8f7}.repair-timeline p{margin:6px 0 0;font-size:.85rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c9de}
+@media(max-width:620px){.repair-line-details,.repair-timeline{padding:14px}.repair-line-details li{gap:12px}}
