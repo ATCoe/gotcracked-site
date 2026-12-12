@@ -10,7 +10,7 @@ let handlers={},fields={},html='',errors=[],renders=0,invalidField;
 const view={set innerHTML(value){html=value;handlers={};},get innerHTML(){return html;}};
 const form={get elements(){return fields;},addEventListener:(name,fn)=>handlers[name]=fn};
 const context={window:catalog.window,screenView:view,$:()=>form,setHeading(){},bindBack(){},render:()=>renders++,reviewCheckIn:()=>renders++,showInlineError:(m,input)=>{errors.push(m);invalidField=input;},escapeHtml:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
-vm.createContext(context);vm.runInContext(config+renderers.slice(0,renderers.indexOf('  async function reviewCheckIn()'))+payload+'\nthis.api={state,selectDevice,serviceGroups,renderCustomer,renderDevice,intakePayload};',context);
+vm.createContext(context);vm.runInContext(config+renderers.slice(0,renderers.indexOf('  async function reviewCheckIn()'))+payload+'\nthis.api={state,findDevices,selectDevice,serviceGroups,renderCustomer,renderDevice,intakePayload};',context);
 const {api}=context;let checks=0;const ok=(v,message)=>{assert.ok(v,message);checks++;};
 const field=(name,value)=>fields[name]={name,value,required:false};
 const submit=()=>handlers.submit({preventDefault(){}});
@@ -61,6 +61,11 @@ for(const [category,brand,model,customModel,expected] of [
   const body=await api.intakePayload();
   ok(body.deviceType===category&&body.manufacturer===brand&&body.deviceModel===expected&&body.model===api.state.device,'Saved device identity agrees with the displayed device');
 }
+api.selectDevice('Galaxy A54');ok(api.state.brand==='Samsung'&&api.state.model.startsWith('A54'),'Samsung Galaxy alias');
+api.selectDevice('S24+');ok(api.state.model==='Galaxy S24+','Plus model never resolves to the standard version');
+api.selectDevice('PS5');ok(api.state.brand==='Sony'&&api.state.category==='Console','PS5 is searchable');
+ok(api.findDevices('ThinkPad').some(d=>d.brand==='Lenovo'&&d.name==='ThinkPad T14'),'ThinkPad suggestions');
+api.selectDevice('Lenovo ThinkPad T14');ok(api.state.category==='Laptop'&&api.state.model==='ThinkPad T14','Lenovo family in offline catalog');
 api.selectDevice('Lenovo ThinkPad T14 rare <&>');
 ok(api.state.category==='Other'&&api.state.customModel==='Lenovo ThinkPad T14 rare <&>','Unknown device kept verbatim');
 api.selectDevice('iPhone 17 Pro Max');ok(api.state.category==='Phone'&&api.state.model==='iPhone 17 Pro Max','Exact search maps to catalog');

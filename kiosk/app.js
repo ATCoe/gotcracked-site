@@ -6,7 +6,34 @@
   const steps = ['customer', 'device', 'review', 'done'];
   const deviceOptions = ['Phone','Tablet','Laptop','Desktop','Console','Other'];
   const brandOptions = {Phone:['Apple','Samsung','Google','Motorola','OnePlus','Nothing','Sony'],Tablet:['Apple','Samsung','Amazon','Lenovo','Microsoft','Google','ONN'],Laptop:['Apple','Dell','HP','Lenovo','ASUS','Acer','Microsoft','MSI'],Desktop:['Custom PC','Dell','HP','Lenovo','Apple','ASUS','Acer'],Console:['Sony','Microsoft','Nintendo'],Other:[]};
-  let deviceCatalog = window.GOTCRACKED_KIOSK_MODELS || [];
+  // Keep broad family choices when the parts catalog only covers individual models.
+  const families=[
+    ['Laptop','Lenovo','ThinkPad|ThinkPad T14|ThinkPad X1 Carbon|IdeaPad|Yoga|Legion|LOQ|ThinkBook|Chromebook'],
+    ['Laptop','Dell','Latitude|Inspiron|XPS|Precision|Alienware|Chromebook'],
+    ['Laptop','HP','Pavilion|Envy|Spectre|EliteBook|ProBook|Victus|OMEN|Chromebook'],
+    ['Laptop','Acer','Aspire|Swift|Nitro|Predator|Chromebook'],
+    ['Laptop','ASUS','VivoBook|ZenBook|ROG Zephyrus|TUF Gaming|Chromebook'],
+    ['Laptop','Microsoft','Surface Laptop|Surface Book'],
+    ['Laptop','Apple','MacBook|MacBook Air|MacBook Pro'],
+    ['Laptop','Samsung','Galaxy Book|Chromebook'],
+    ['Laptop','MSI','Katana|Stealth|Raider'],
+    ['Desktop','Dell','OptiPlex|Inspiron Desktop|Alienware Aurora'],
+    ['Desktop','HP','Pavilion Desktop|EliteDesk|ProDesk|OMEN Desktop'],
+    ['Desktop','Lenovo','ThinkCentre|IdeaCentre|Legion Tower'],
+    ['Desktop','Apple','iMac|Mac mini|Mac Studio|Mac Pro'],
+    ['Desktop','Custom PC','Gaming PC|Desktop PC'],
+    ['Tablet','Microsoft','Surface Pro|Surface Go'],
+    ['Tablet','Lenovo','Tab|Yoga Tab'],['Tablet','Amazon','Fire HD 8|Fire HD 10'],
+    ['Tablet','ONN','Tablet|Tablet Pro'],['Phone','Samsung','A54 5G (A546 / 2023)'],
+    ['Console','Sony','PlayStation 3|PlayStation 4|PlayStation 4 Slim|PlayStation 5|PlayStation 5 Slim'],
+    ['Console','Microsoft','Xbox One|Xbox One S|Xbox 360']
+  ].flatMap(([category,brand,names])=>names.split('|').map(name=>({category,brand,name})));
+  function withFamilies(rows){
+    const key=r=>[r.category,r.brand,r.name].join('|').toLowerCase();
+    const seen=new Set(rows.map(key));
+    return rows.concat(families.filter(row=>!seen.has(key(row))));
+  }
+  let deviceCatalog = withFamilies(window.GOTCRACKED_KIOSK_MODELS || []);
 
   const state = {
     step: 'customer', mode: 'walk-in', firstName: '', lastName: '', phone: '', email: '', device: '', service: '', notes: '', consent: false,
@@ -134,18 +161,33 @@
 
   function optionList(values,selected,prompt){return '<option value="">'+prompt+'</option>'+values.map(value=>'<option value="'+escapeHtml(value)+'" '+(value===selected?'selected':'')+'>'+escapeHtml(value)+'</option>').join('');}
 
-  const cleanTerm=value=>String(value||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'');
+  const cleanTerm=value=>String(value||'').trim().toLowerCase().replace(/\+/g,'plus').replace(/[^a-z0-9]+/g,'');
   const fullDevice=row=>[row.brand,row.name].filter(Boolean).join(' ');
   // Build normalized search keys once, outside the keyboard event path.
   let searchIndex=null,loadingCatalog=false,catalogReady=false;
-  const indexRow=r=>({r,name:cleanTerm(r.name),full:cleanTerm(fullDevice(r)),codes:Array.isArray(r.numbers)?r.numbers.map(cleanTerm):[]});
+  function deviceAliases(r){
+    const aliases=[];
+    if(r.brand==='Samsung'&&['Phone','Tablet'].includes(r.category)){
+      const bare=r.name.replace(/^Galaxy\s*/i,'').replace(/\s*\(.*/,'');
+      const shortened=bare.replace(/\s+(4G|5G)$/i,'');
+      for(const part of new Set([bare,shortened])){
+        aliases.push(part,'Galaxy '+part,'Samsung '+part,'Samsung Galaxy '+part);
+      }
+    }
+    if(r.brand==='Sony'&&/^PlayStation\s*\d/i.test(r.name))aliases.push(r.name.replace(/^PlayStation/i,'PS'));
+    return aliases;
+  }
+  function indexRow(r){
+    return {r,name:cleanTerm(r.name),full:cleanTerm(fullDevice(r)),codes:[...(Array.isArray(r.numbers)?r.numbers:[]),...deviceAliases(r)].map(cleanTerm)};
+  }
   function findDevices(query){
     const needle=cleanTerm(query);if(!needle)return [];
     const words=query.trim().toLowerCase().split(/\s+/).map(cleanTerm).filter(Boolean);
     const hits=[[],[],[],[]];
     if(!searchIndex)searchIndex=deviceCatalog.map(indexRow);
     for(const {r,name,full,codes} of searchIndex){
-      const rank=full===needle||name===needle||codes.includes(needle)?0:name.startsWith(needle)||full.startsWith(needle)?1:
+      const rank=full===needle||name===needle||codes.includes(needle)?0:
+        name.startsWith(needle)||full.startsWith(needle)||codes.some(c=>c.startsWith(needle))?1:
         full.includes(needle)||codes.some(c=>c.includes(needle))?2:words.every(w=>full.includes(w))?3:4;
       if(rank<4&&hits[rank].length<8)hits[rank].push(r);
     }
@@ -154,7 +196,7 @@
   function selectDevice(query,chosen=null){
     const entered=query.trim();if(!entered)return;
     const key=cleanTerm(entered);
-    const exact=chosen?[chosen]:findDevices(entered).filter(r=>[r.name,fullDevice(r),...(Array.isArray(r.numbers)?r.numbers:[])].some(v=>cleanTerm(v)===key));
+    const exact=chosen?[chosen]:findDevices(entered).filter(r=>[r.name,fullDevice(r),...deviceAliases(r),...(Array.isArray(r.numbers)?r.numbers:[])].some(v=>cleanTerm(v)===key));
     if(exact.length===1){
       const r=exact[0];Object.assign(state,{category:r.category,brand:r.brand||'',model:r.name,customBrand:'',customModel:'',deviceQuery:fullDevice(r)});
     }else Object.assign(state,{category:'Other',brand:'Not Listed / Not Sure',model:'Not Listed / Not Sure',customBrand:'',customModel:entered,deviceQuery:entered});
@@ -263,10 +305,10 @@
       <small>Repair</small><strong>${escapeHtml(state.service)}</strong>${state.notes?'<small>Notes</small><p>'+escapeHtml(state.notes)+'</p>':''}</div>
       <p class="form-note">No work order has been created by this check-in yet.</p>
       <div class="form-actions"><button class="button button-secondary" type="button" data-edit>Edit Details</button><button class="button button-primary" type="button" data-confirm>Confirm &amp; Check In</button></div>
-      <button type="button" class="button button-secondary" data-different>Different Repair · Keep Previous Request Open</button></div>`;
+      ${found?'<button type="button" class="button button-secondary" data-different>Different Repair · Keep Previous Request Open</button>':''}</div>`;
     screenView.querySelector('[data-edit]').onclick=()=>{state.review=null;state.step='device';render()};
     screenView.querySelector('[data-confirm]').onclick=()=>{state.choice='confirm';submitCheckIn()};
-    screenView.querySelector('[data-different]').onclick=()=>{state.choice='separate';submitCheckIn()};
+    if(found)screenView.querySelector('[data-different]').onclick=()=>{state.choice='separate';submitCheckIn()};
   }
   async function reviewCheckIn(){
     if(checkInPending||state.submittedPayload)return;
@@ -527,8 +569,10 @@
     if(catalogReady||loadingCatalog)return;
     loadingCatalog=true;
     let timer;const controller=new AbortController();try{timer=window.setTimeout(()=>controller.abort(),14000);const client=window.supabaseClient;if(!client?.supabaseUrl||!client.supabaseKey)return;const response=await fetch(client.supabaseUrl+'/functions/v1/public-media?catalog=devices&complete=1',{headers:{apikey:client.supabaseKey},signal:controller.signal});const data=await response.json();if(response.ok&&Array.isArray(data.models)&&data.models.length){
-      const catalog=data.models.filter(row=>row&&typeof row.name==='string'&&deviceOptions.includes(row.category));
-      if(!catalog.length)return;
+      const rows=data.models.filter(row=>row&&typeof row.name==='string'&&deviceOptions.includes(row.category));
+      if(!rows.length)return;
+      const catalog=withFamilies(rows);
+
       const index=[];
       for(let i=0;i<catalog.length;i+=180){
         if(document.hidden||!screensaver.hidden)return;
