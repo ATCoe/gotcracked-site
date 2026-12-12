@@ -9,8 +9,8 @@ const payload=source.slice(source.indexOf('  async function intakePayload()'),so
 let handlers={},fields={},html='',errors=[],renders=0,invalidField;
 const view={set innerHTML(value){html=value;handlers={};},get innerHTML(){return html;}};
 const form={get elements(){return fields;},addEventListener:(name,fn)=>handlers[name]=fn};
-const context={window:catalog.window,screenView:view,$:()=>form,setHeading(){},bindBack(){},render:()=>renders++,submitCheckIn:()=>renders++,showInlineError:(m,input)=>{errors.push(m);invalidField=input;},escapeHtml:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
-vm.createContext(context);vm.runInContext(config+renderers+payload+'\nthis.api={state,renderCustomer,renderDevice,intakePayload};',context);
+const context={window:catalog.window,screenView:view,$:()=>form,setHeading(){},bindBack(){},render:()=>renders++,reviewCheckIn:()=>renders++,showInlineError:(m,input)=>{errors.push(m);invalidField=input;},escapeHtml:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
+vm.createContext(context);vm.runInContext(config+renderers.slice(0,renderers.indexOf('  async function reviewCheckIn()'))+payload+'\nthis.api={state,selectDevice,serviceGroups,renderCustomer,renderDevice,intakePayload};',context);
 const {api}=context;let checks=0;const ok=(v,message)=>{assert.ok(v,message);checks++;};
 const field=(name,value)=>fields[name]={name,value,required:false};
 const submit=()=>handlers.submit({preventDefault(){}});
@@ -61,4 +61,8 @@ for(const [category,brand,model,customModel,expected] of [
   const body=await api.intakePayload();
   ok(body.deviceType===category&&body.manufacturer===brand&&body.deviceModel===expected&&body.model===api.state.device,'Saved device identity agrees with the displayed device');
 }
+api.selectDevice('Lenovo ThinkPad T14 rare <&>');
+ok(api.state.category==='Other'&&api.state.customModel==='Lenovo ThinkPad T14 rare <&>','Unknown device kept verbatim');
+api.selectDevice('iPhone 17 Pro Max');ok(api.state.category==='Phone'&&api.state.model==='iPhone 17 Pro Max','Exact search maps to catalog');
+for(const category of ['Phone','Tablet','Laptop','Desktop','Console','Other'])ok(api.serviceGroups(category)[0][1][0]==='Diagnostics','Diagnostics first');
 console.log(`PASS ${checks} kiosk contact/dropdown checks: optional email, current catalog, dependent choices, unknown devices and escaping. Renderer/event handlers only; no customer writes.`);

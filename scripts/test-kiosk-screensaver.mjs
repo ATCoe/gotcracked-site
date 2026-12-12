@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../kiosk/app.js', import.meta.url), 'utf8');
-const hooks = 'globalThis.kiosk = {state, submitCheckIn};';
+const hooks = 'globalThis.kiosk = {state, submitCheckIn, reviewCheckIn};';
 const end = source.lastIndexOf('})();');
 assert.ok(end > 0);
 const withFixture = source.slice(0, end) + hooks + source.slice(end);
@@ -60,7 +60,7 @@ function fixture({storage = new Map(), online = true, invoke} = {}) {
   };
 }
 function privateFieldsCleared(f) {
-  for (const field of ['firstName','lastName','phone','email','notes','device','model','customModel']) assert.equal(f.api.state[field],'');
+  for (const field of ['firstName','lastName','phone','email','notes','device','model','customModel','deviceQuery','repairQuery','choice']) assert.equal(f.api.state[field],'');
   assert.equal(f.api.state.submittedPayload,null); assert.equal(f.api.state.receipt,null);
   assert.doesNotMatch(f.node('#screenView').innerHTML,/fixture@example|Private Fixture|Sensitive fixture|5550100100|data-retry/);
 }
@@ -114,5 +114,28 @@ for (const results of [
   const f=fixture({invoke:async()=>results[0]});
   f.wake();f.seed();await f.api.submitCheckIn();assert.equal(f.storage.size,0);
   assert.equal(f.api.state.step,results[1]);assert.equal(f.api.state.submittedPayload,null);
+}
+{
+  const f=fixture({invoke:async body=>body.kioskStep==='review'?{data:{recognized:true,reviewToken:'nonce'}}:{data:{workOrderCreated:true,reference:'GC-000019'}}});
+  f.wake();f.seed();await f.api.reviewCheckIn();
+  assert.equal(f.api.state.step,'review');assert.equal(f.calls.length,1);
+  assert.equal(f.calls[0].kioskStep,'review');assert.equal(f.storage.size,0);
+  const screen=f.node('#screenView');assert.match(screen.innerHTML,/matching request/);assert.match(screen.innerHTML,/Lenovo Test/);
+  assert.doesNotMatch(screen.innerHTML,/fixture@example|5550100100/);
+  screen.querySelector('[data-confirm]').onclick();await f.flush();
+  assert.equal(f.api.state.step,'done');assert.equal(f.calls.length,2);assert.equal(f.calls[1].kioskStep,'confirm');
+  assert.equal(f.calls[1].reviewToken,'nonce');assert.equal(f.calls[0].clientRequestId,f.calls[1].clientRequestId);
+}
+{
+  const f=fixture({invoke:async body=>({data:{recognized:false,reviewToken:'nonce'}})});
+  f.wake();f.seed();await f.api.reviewCheckIn();f.node('#screenView').querySelector('[data-edit]').onclick();
+  assert.equal(f.api.state.step,'device');assert.equal(f.api.state.review,null);assert.equal(f.calls.length,1);
+  f.hide();privateFieldsCleared(f);assert.equal(f.api.state.review,null);
+}
+{
+  let resolve;
+  const f=fixture({invoke:async()=>new Promise(done=>resolve=done)});
+  f.wake();f.seed();const pending=f.api.reviewCheckIn();await f.flush();f.hide();
+  resolve({data:{reviewToken:'expired',recognized:true}});await pending;privateFieldsCleared(f);assert.equal(f.api.state.review,null);
 }
 console.log('PASS shared kiosk idle, background, reload, late confirmations, staff reconciliation, offline send and exact timeout retries; all requests mocked.');

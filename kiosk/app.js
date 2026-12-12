@@ -3,21 +3,14 @@
 
   const config = window.GOTCRACKED_KIOSK_CONFIG || {};
   const debugMode = new URLSearchParams(window.location.search).has('debug');
-  const steps = ['customer', 'device', 'done'];
+  const steps = ['customer', 'device', 'review', 'done'];
   const deviceOptions = ['Phone','Tablet','Laptop','Desktop','Console','Other'];
   const brandOptions = {Phone:['Apple','Samsung','Google','Motorola','OnePlus','Nothing','Sony'],Tablet:['Apple','Samsung','Amazon','Lenovo','Microsoft','Google','ONN'],Laptop:['Apple','Dell','HP','Lenovo','ASUS','Acer','Microsoft','MSI'],Desktop:['Custom PC','Dell','HP','Lenovo','Apple','ASUS','Acer'],Console:['Sony','Microsoft','Nintendo'],Other:[]};
-  const repairOptions = {
-    Phone:['Screen Repair','Battery Repair','Charging Port Repair','Back Glass Repair','Camera Repair','Speaker Repair','Phone Cleaning','Data Recovery','Diagnostics'],
-    Tablet:['Screen Repair','Battery Repair','Charging Port Repair','Data Recovery','Diagnostics'],
-    Laptop:['Screen Repair','Battery Repair','Charging Port Repair','Keyboard Repair','Computer Tune-Up','Virus Removal','Data Recovery','Diagnostics'],
-    Desktop:['Computer Tune-Up','Virus Removal','Power Issue','Upgrade','Data Recovery','Diagnostics'],
-    Console:['HDMI Port Repair','Charging Port Repair','Joystick Drift Repair','Game Console Cleaning','Disc Reader Repair','Diagnostics'],
-    Other:['Diagnostics','Other Repair']
-  };
   let deviceCatalog = window.GOTCRACKED_KIOSK_MODELS || [];
 
   const state = {
     step: 'customer', mode: 'walk-in', firstName: '', lastName: '', phone: '', email: '', device: '', service: '', notes: '', consent: false,
+    review:null,choice:'',recognized:false,deviceQuery:'',repairQuery:'',browse:false,
     category: 'Phone', brand: '', model: '', customBrand: '', customModel: '', preferredContact: 'Text', appointment: '', receipt: null, systemState: 'ready', handoffReturnStep: 'customer', clientRequestId: null, submittedPayload: null
   };
 
@@ -36,7 +29,7 @@
     const unknown=state.category==='Console'&&/^sony$/i.test(manufacturer)?'PlayStation (Model Not Sure)':'Model Not Sure';
     return {manufacturer,deviceModel:selected||unknown};
   }
-  let checkInGeneration = 0, checkInPending = false;
+  let checkInGeneration = 0, checkInPending = false, successAt=0;
   const pendingKey = 'gc-hosted-kiosk-unconfirmed';
   let firstAttemptAt = 0;
   function markPending(pending) {
@@ -109,7 +102,7 @@
   }
 
   function renderCustomer() {
-    setHeading('STEP 1 OF 2', 'Your Contact Details');
+    setHeading('STEP 1 OF 3', 'Your Contact Details');
     screenView.innerHTML = `<p class="screen-intro">Enter your first name, last name, and phone number to begin.</p><form class="kiosk-form" id="customerForm" novalidate autocomplete="off"><div class="form-grid">
       <label class="field"><span>First Name</span><input name="firstName" autocomplete="off" maxlength="80" required value="${escapeHtml(state.firstName)}" /></label>
       <label class="field"><span>Last Name</span><input name="lastName" autocomplete="off" maxlength="80" required value="${escapeHtml(state.lastName)}" /></label>
@@ -140,27 +133,164 @@
   }
 
   function optionList(values,selected,prompt){return '<option value="">'+prompt+'</option>'+values.map(value=>'<option value="'+escapeHtml(value)+'" '+(value===selected?'selected':'')+'>'+escapeHtml(value)+'</option>').join('');}
-  function renderDevice() {
-    setHeading('STEP 2 OF 2', 'Device & Problem');
-    const brands=[...new Set([...(brandOptions[state.category]||[]),...deviceCatalog.filter(row=>row.category===state.category).map(row=>row.brand).filter(Boolean)])];
-    const models=[...new Set(deviceCatalog.filter(row=>row.category===state.category&&row.brand===state.brand).map(row=>row.name))];
-    screenView.innerHTML=`<p class="screen-intro">Choose a device type and repair. Add the brand and model if you know them.</p><form class="kiosk-form" id="deviceForm" novalidate><div class="form-grid">
+
+  const cleanTerm=value=>String(value||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'');
+  const fullDevice=row=>[row.brand,row.name].filter(Boolean).join(' ');
+  // Build normalized search keys once, outside the keyboard event path.
+  let searchIndex=null,loadingCatalog=false,catalogReady=false;
+  const indexRow=r=>({r,name:cleanTerm(r.name),full:cleanTerm(fullDevice(r)),codes:Array.isArray(r.numbers)?r.numbers.map(cleanTerm):[]});
+  function findDevices(query){
+    const needle=cleanTerm(query);if(!needle)return [];
+    const words=query.trim().toLowerCase().split(/\s+/).map(cleanTerm).filter(Boolean);
+    const hits=[[],[],[],[]];
+    if(!searchIndex)searchIndex=deviceCatalog.map(indexRow);
+    for(const {r,name,full,codes} of searchIndex){
+      const rank=full===needle||name===needle||codes.includes(needle)?0:name.startsWith(needle)||full.startsWith(needle)?1:
+        full.includes(needle)||codes.some(c=>c.includes(needle))?2:words.every(w=>full.includes(w))?3:4;
+      if(rank<4&&hits[rank].length<8)hits[rank].push(r);
+    }
+    return hits.flat();
+  }
+  function selectDevice(query,chosen=null){
+    const entered=query.trim();if(!entered)return;
+    const key=cleanTerm(entered);
+    const exact=chosen?[chosen]:findDevices(entered).filter(r=>[r.name,fullDevice(r),...(Array.isArray(r.numbers)?r.numbers:[])].some(v=>cleanTerm(v)===key));
+    if(exact.length===1){
+      const r=exact[0];Object.assign(state,{category:r.category,brand:r.brand||'',model:r.name,customBrand:'',customModel:'',deviceQuery:fullDevice(r)});
+    }else Object.assign(state,{category:'Other',brand:'Not Listed / Not Sure',model:'Not Listed / Not Sure',customBrand:'',customModel:entered,deviceQuery:entered});
+  }
+  function serviceGroups(category){
+    const other=category==='Other',mobile=other||['Phone','Tablet'].includes(category),pc=other||['Laptop','Desktop'].includes(category),consoleDevice=other||category==='Console';
+    return [
+      ['Help Me Decide',['Diagnostics','Not Sure / Ask Our Team']],
+      ['Power & Charging',['No Power / Will Not Turn On','Charging Port Repair','Battery Repair','Power Issue']],
+      ['Screens & Housing',[...(mobile||pc?['Screen Repair','Touchscreen Issue']:[]),...(mobile?['Back Glass Repair','Camera Repair','Camera Lens Repair','Speaker Repair','Microphone Issue']:[]),...(pc?['Hinge Repair','Keyboard Repair','Trackpad Issue']:[])]],
+      ['Ports, Cooling & Cleaning',[...(consoleDevice||pc?['HDMI Port Repair','No Display','Overheating / Shutting Down','Fan or Cooling Issue']:[]),'USB Port Issue',...(mobile?['Phone Cleaning']:[]),...(pc?['Laptop Cleaning','Computer Cleaning']:[]),...(consoleDevice?['Game Console Cleaning']:[]),'Liquid Damage Evaluation']],
+      ['Data & Software',['Data Recovery','Data Transfer','Software / Startup Issue','Wi-Fi or Bluetooth Issue',...(pc?['Computer Tune-Up','Virus and Malware Removal','Operating System Installation']:[])]],
+      ['Computers & Upgrades',pc?['Custom PC Build','Storage Upgrade','Memory Upgrade','Upgrade']:[]],
+      ['Consoles & Controllers',consoleDevice?['Joystick Drift Repair','Controller Buttons','Disc Reader Repair']:[]],
+      ['Something Else',['Other Repair']]
+    ].filter(([,v])=>v.length);
+  }
+  function renderDevice(){
+    setHeading('STEP 2 OF 3','Device & Repair');
+    const brands=[...new Set([...(brandOptions[state.category]||[]),...deviceCatalog.filter(row=>row.category===state.category).map(row=>row.brand).filter(Boolean)])].sort();
+    const models=[...new Set(deviceCatalog.filter(row=>row.category===state.category&&row.brand===state.brand).map(row=>row.name))].sort();
+    const groups=serviceGroups(!state.browse&&!state.brand?'Other':state.category);
+    const services=groups.flatMap(([,items])=>items);
+    if(state.service&&!services.includes(state.service))groups.at(-1)[1].push(state.service);
+    screenView.innerHTML=`<form class="kiosk-form finder" id="deviceForm" novalidate autocomplete="off">
+      <section><label class="field"><span>Find Your Device</span><input name="deviceQuery" type="search" maxlength="160" placeholder="Brand, model or model number" value="${escapeHtml(state.deviceQuery)}" aria-controls="deviceMatches" /></label>
+      <div class="matches" id="deviceMatches"></div><p class="finder-hint" data-device-hint role="status">No exact match? We'll use what you type as Other Device.</p>
+      <details class="browse" ${state.browse?'open':''}><summary>Browse by Device Type &amp; Brand</summary><div class="form-grid">
       <label class="field"><span>Device Type</span><select name="category" required>${optionList(deviceOptions,state.category,'Choose Device Type')}</select></label>
       <label class="field"><span>Brand (Optional)</span><select name="brand">${optionList([...brands,'Not Listed / Not Sure'],state.brand,'Choose Brand')}</select></label>
       ${!state.brand||state.brand==='Not Listed / Not Sure'?'<label class="field"><span>Other Brand (Optional)</span><input name="customBrand" maxlength="80" value="'+escapeHtml(state.customBrand)+'" /></label>':''}
       ${models.length?'<label class="field"><span>Catalog Model (Optional)</span><select name="model">'+optionList([...models,'Not Listed / Not Sure'],state.model,'Choose Model')+'</select></label>':''}
       ${!state.model||state.model==='Not Listed / Not Sure'?'<label class="field"><span>Model or Family (Optional)</span><input name="customModel" maxlength="160" value="'+escapeHtml(state.customModel)+'" /></label>':''}
-      <label class="field"><span>What Needs Fixing?</span><select name="service" required>${optionList([...(repairOptions[state.category]||repairOptions.Other),'Not Sure / Ask Our Team'],state.service,'Choose Repair')}</select></label>
-      </div><label class="field"><span>Anything Else? <small>(Optional)</small></span><textarea name="notes" maxlength="800" rows="2" placeholder="Anything our team should know?">${escapeHtml(state.notes)}</textarea></label><p class="form-note">Check In creates your repair work order and lets us contact you about it. Our team will confirm the repair and price.</p><div class="form-actions"><button class="button button-secondary" type="button" data-back>Back</button><button class="button button-primary" type="submit">Check In</button></div></form>`;
-    const form=$('#deviceForm');
-    form.addEventListener('input',event=>{if(event.target.name in state)state[event.target.name]=event.target.value;});
-    form.addEventListener('change',event=>{const name=event.target.name;state[name]=event.target.value;if(name==='category'){state.brand='';state.model='';state.customBrand='';state.customModel='';state.service='';renderDevice();}else if(name==='brand'){state.model='';state.customBrand='';renderDevice();}else if(name==='model'){if(state.model&&state.model!=='Not Listed / Not Sure')state.customModel='';renderDevice();}});
-    form.addEventListener('submit',event=>{event.preventDefault();for(const name of ['category','brand','model','customBrand','customModel','service','notes'])if(form.elements[name])state[name]=form.elements[name].value.trim();if(!state.category||!state.service)return showInlineError('Choose a device type and repair.');
+      </div></details></section>
+      <section><label class="field"><span>What Needs Fixing?</span><input type="search" name="repairQuery" maxlength="160" placeholder="Search repairs or describe the problem" value="${escapeHtml(state.repairQuery)}" aria-controls="repairMatches"/></label>
+      <div class="matches" id="repairMatches"></div>
+      <div class="diagnose"><button type="button" class="button button-secondary" data-diagnostics>Diagnostics</button><span>Not sure? Start here.</span></div>
+      <label class="field"><span>Choose a Repair</span><select name="service" required><option value="">Choose Repair</option>${groups.map(([title,items])=>`<optgroup label="${escapeHtml(title)}">${items.map(s=>`<option value="${escapeHtml(s)}" ${s===state.service?'selected':''}>${escapeHtml(s)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      </section>
+      <label class="field"><span>Anything Else? <small>(Optional)</small></span><textarea name="notes" maxlength="800" rows="2" placeholder="Anything our team should know?">${escapeHtml(state.notes)}</textarea></label>
+      <p class="form-note">Review your details before checking in. Our team will confirm the repair and price.</p><div class="form-actions"><button class="button button-secondary" type="button" data-back>Back</button><button class="button button-primary" type="submit">Review Check-In</button></div></form>`;
+    const form=$('#deviceForm'),hint=screenView.querySelector?.('[data-device-hint]');
+    if(hint&&(state.deviceQuery||state.brand))hint.textContent=(state.category==='Other'?'Other Device':state.category)+' · '+(state.deviceQuery||Object.values(checkInDevice()).filter(Boolean).join(' '));
+    function suggest(el){
+      const device=el.name==='deviceQuery',raw=el.value.trim(),list=screenView.querySelector(device?'#deviceMatches':'#repairMatches');
+      if(!raw){list.replaceChildren();return}
+      const hits=device?findDevices(raw):[...new Set(serviceGroups('Other').flatMap(([,items])=>items))].filter(s=>cleanTerm(s).includes(cleanTerm(raw)));
+      list.replaceChildren();
+      function add(label,fn){
+        const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.addEventListener('click',fn);list.append(btn);
+      }
+      for(const hit of hits.slice(0,7))add(device?fullDevice(hit):hit,()=>{
+        if(device){selectDevice(raw,hit);state.browse=false}
+        else{state.service=hit;state.repairQuery=''}
+        renderDevice();
+      });
+      add((device?'Other Device · ':'Use My Description · ')+raw,()=>{
+        if(device){selectDevice(raw);state.browse=false}else{state.service=raw;state.repairQuery=raw}
+        renderDevice();
+      });
+      if(device&&hint)hint.textContent=hits.length?'Choose a match or keep your own description.':'Other Device · '+raw;
+    }
+    screenView.querySelector?.('[data-diagnostics]')?.addEventListener('click',()=>{state.repairQuery='';state.service='Diagnostics';renderDevice()});
+    form.addEventListener('input',event=>{
+      const el=event.target;if(el.name in state)state[el.name]=el.value;
+      if(el.name==='deviceQuery'||el.name==='repairQuery'){
+        if(el.name==='deviceQuery'){
+          state.brand='';state.model='';state.customModel='';state.customBrand='';state.category='Other';state.browse=false;
+          for(const name of ['brand','model','customBrand','customModel'])if(form.elements[name])form.elements[name].value='';
+          form.elements.category.value='Other';
+          if(!el.value.trim()&&hint)hint.textContent='Type your device or browse by brand.';
+        }
+        else{state.service='';form.elements.service.value=''}
+        suggest(el);
+      }else if(['customBrand','customModel'].includes(el.name)){state.deviceQuery='';form.elements.deviceQuery.value='';state.browse=true}
+    });
+    form.addEventListener('change',event=>{
+      const name=event.target.name;state[name]=event.target.value;
+      if(name==='service'){state.repairQuery='';if(form.elements.repairQuery)form.elements.repairQuery.value='';screenView.querySelector?.('#repairMatches')?.replaceChildren();return}
+      if(!['category','brand','model'].includes(name))return;
+      state.browse=true;state.deviceQuery='';
+      if(name==='category'){state.brand='';state.model='';state.customBrand='';state.customModel='';state.service='';state.repairQuery=''}
+      else if(name==='brand'){state.model='';state.customBrand='';state.customModel=''}
+      else if(state.model&&state.model!=='Not Listed / Not Sure')state.customModel='';
+      renderDevice();
+    });
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      for(const name of ['category','brand','model','customBrand','customModel','service','notes','deviceQuery','repairQuery'])if(form.elements[name])state[name]=form.elements[name].value.trim();
+      if(state.deviceQuery&&!(state.model&&state.model!=='Not Listed / Not Sure'&&state.deviceQuery===fullDevice({brand:state.brand,name:state.model})))selectDevice(state.deviceQuery);
+      if(state.repairQuery)state.service=state.repairQuery;
+      if(state.service==='Other Repair'&&!state.repairQuery&&!state.notes)return showInlineError('Describe the repair or choose Diagnostics.',form.elements.repairQuery);
+      if(!state.category||!state.service)return showInlineError('Choose a repair or select Diagnostics.',form.elements.service);
+      if(!state.deviceQuery&&!state.browse&&!state.brand&&!state.customModel&&!state.model)return showInlineError('Type your device or browse by brand.',form.elements.deviceQuery);
       if(!state.brand)state.brand='Not Listed / Not Sure';
       if(!state.model)state.model='Not Listed / Not Sure';
-      const {manufacturer,deviceModel}=checkInDevice();state.device=[manufacturer,deviceModel].filter(Boolean).join(' ');state.consent=true;submitCheckIn();});bindBack();
+      const {manufacturer,deviceModel}=checkInDevice();state.device=[manufacturer,deviceModel].filter(Boolean).join(' ');state.consent=true;
+      reviewCheckIn();
+    });bindBack();
   }
-
+  function renderReview(){
+    setHeading('STEP 3 OF 3','Confirm Your Repair');
+    const found=state.recognized;
+    screenView.innerHTML=`<div class="finder review-drop"><p class="screen-intro">${found?'We found a matching request. Is this the device and repair you contacted us about?':'Please verify the device and repair. We’ll connect a matching request or appointment when you confirm.'}</p>
+      <div class="review-card"><small>${state.category==='Other'?'Other Device':'Device'}</small><strong>${escapeHtml(state.device)}</strong>
+      <small>Repair</small><strong>${escapeHtml(state.service)}</strong>${state.notes?'<small>Notes</small><p>'+escapeHtml(state.notes)+'</p>':''}</div>
+      <p class="form-note">No work order has been created by this check-in yet.</p>
+      <div class="form-actions"><button class="button button-secondary" type="button" data-edit>Edit Details</button><button class="button button-primary" type="button" data-confirm>Confirm &amp; Check In</button></div>
+      <button type="button" class="button button-secondary" data-different>Different Repair · Keep Previous Request Open</button></div>`;
+    screenView.querySelector('[data-edit]').onclick=()=>{state.review=null;state.step='device';render()};
+    screenView.querySelector('[data-confirm]').onclick=()=>{state.choice='confirm';submitCheckIn()};
+    screenView.querySelector('[data-different]').onclick=()=>{state.choice='separate';submitCheckIn()};
+  }
+  async function reviewCheckIn(){
+    if(checkInPending||state.submittedPayload)return;
+    const generation=checkInGeneration;
+    checkInPending=true;
+    try{
+      state.review=null;state.clientRequestId=null;state.choice='';
+      setHeading('CHECKING DETAILS','Looking for Your Request');
+      screenView.innerHTML='<p class="screen-intro" role="status">Checking for an existing request or appointment…</p>';
+      let result={reviewToken:'demo',recognized:false};
+      if(!demoMode){
+        const body=await intakePayload();
+        if(generation!==checkInGeneration)return;
+        const {data,error}=await window.supabaseClient.functions.invoke(config.intakeFunction||'public-intake',{body:{...body,kioskStep:'review'}});
+        if(error||!data?.reviewToken)throw Error('Unable to review');
+        result=data;
+      }
+      if(generation!==checkInGeneration)return;
+      state.review=result.reviewToken;state.recognized=result.recognized===true;state.step='review';state.systemState='ready';render();
+    }catch{
+      if(generation!==checkInGeneration)return;
+      state.step='device';render();showInlineError('Unable to check your details. Nothing was submitted. Try again or ask our counter team.');
+    }finally{if(generation===checkInGeneration)checkInPending=false}
+  }
   function renderDone() {
     setHeading('CHECK-IN COMPLETE', 'You’re in the queue');
     const receipt = state.receipt || { reference: 'GC-DEMO', eta: 'Staff will confirm' };
@@ -184,7 +314,7 @@
   function render() {
     liveRegion.textContent='';
     if (state.step === 'locked') { renderReconciliation(); return; }
-    if (state.step === 'customer') renderCustomer(); else if (state.step === 'device') renderDevice(); else if (state.step === 'done') renderDone(); else if (state.step === 'handoff') renderHandoff();
+    if (state.step === 'customer') renderCustomer(); else if (state.step === 'device') renderDevice(); else if (state.step === 'review') renderReview(); else if (state.step === 'done') renderDone(); else if (state.step === 'handoff') renderHandoff();
     updateProgress();
     if (state.step !== 'customer') focusMain();
   }
@@ -211,7 +341,7 @@
   async function intakePayload() {
     const firstName=state.firstName.trim(),lastName=state.lastName.trim();
     const issue=[state.service,state.notes?'Customer notes: '+state.notes:'',state.appointment?'Appointment reference: '+state.appointment:''].filter(Boolean).join('\n\n');
-    return {companyWebsite:'',formStartedAt:String(Date.now()-3000),clientRequestId:state.clientRequestId||(state.clientRequestId=crypto.randomUUID()),serviceMode:'drop_off',deviceType:state.category||state.device,model:state.device,...checkInDevice(),repairType:state.service,issue,firstName,lastName,phone:state.phone,email:state.email,preferredContact:state.preferredContact||'Text',timing:'Customer is at the shop. Staff review is next.',consent:'on',source:'gotcracked-kiosk'};
+    return {...(state.review?{kioskStep:state.choice,reviewToken:state.review}:{}),companyWebsite:'',formStartedAt:String(Date.now()-3000),clientRequestId:state.clientRequestId||(state.clientRequestId=crypto.randomUUID()),serviceMode:'drop_off',deviceType:state.category||state.device,model:state.device,...checkInDevice(),repairType:state.service,issue,firstName,lastName,phone:state.phone,email:state.email,preferredContact:state.preferredContact||'Text',timing:'Customer is at the shop. Staff review is next.',consent:'on',source:'gotcracked-kiosk'};
   }
 
   async function createCheckIn(generation = checkInGeneration) {
@@ -233,6 +363,8 @@
     const { data, error } = response;
     if (error) {
       const failure = new Error('Unable to confirm this check-in.');
+      if (error.status===409&&data?.code==='review_again') { failure.notSaved=true;failure.reviewAgain=true;throw failure }
+      if (error.status===422&&data?.code==='staff_review') { failure.notSaved=true;failure.staffReview=true;throw failure }
       if (!retrying && ((error.status === 422 && data?.code === 'check_contact') ||
           (error.status === 503 && data?.code === 'check_in_not_saved'))) {
         failure.notSaved = true;
@@ -252,6 +384,7 @@
       const missing=missingName();
       if(missing){state.step='customer';state.systemState='ready';render();showNameError(missing);return;}
     }
+
     if (!demoMode && globalThis.navigator?.onLine === false) {
       state.systemState = 'offline'; renderSystemState('offline'); return;
     }
@@ -262,13 +395,16 @@
       markPending(false);
       if (state.step === 'locked') { reset(); return; }
       state.submittedPayload = null;
-      state.receipt = receipt; state.systemState = 'ready'; setConnection(receipt.demo ? 'Demo Ready' : 'Connected', 'ready'); state.step = 'done';
+      state.review=null;state.choice='';state.recognized=false;state.receipt = receipt; state.systemState = 'ready'; setConnection(receipt.demo ? 'Demo Ready' : 'Connected', 'ready'); state.step = 'done';
       announce(receipt.demo ? 'Demo check-in complete. No request was sent.' : 'Check-in complete. Your queue receipt is ready.'); render();
     } catch (error) {
       if (generation !== checkInGeneration) return;
       if (error?.notSaved) {
         markPending(false); state.submittedPayload = null; state.clientRequestId = null;
         if (state.step === 'locked') { reset(); return; }
+        state.review=null;state.choice='';
+        if(error.staffReview){state.step='device';render();showInlineError('Please ask the counter team to verify your existing request. No new work order was created.');return}
+        if(error.reviewAgain){state.step='device';render();showInlineError('The request changed or the review expired. Please review your details again.');return}
         state.step = error.checkContact ? 'customer' : 'device';
         state.systemState = 'ready'; render();
         showInlineError(error.checkContact ? 'Check your first name, last name, and phone number, or ask the counter team for help.' :
@@ -304,7 +440,7 @@
     screenView.innerHTML = '<div class="system-state error-state"><p class="screen-intro">' + escapeHtml(text) + '</p><div class="state-actions">' +
       '<button class="button button-primary" type="button" data-retry' + (offline ? ' disabled' : '') + '>' +
       (sent ? 'Retry Same Check-In' : 'Send Check-In') + '</button><button class="button button-secondary" type="button" data-staff>Get Staff Assistance</button></div></div>';
-    screenView.querySelector('[data-retry]').addEventListener('click', submitCheckIn);
+    screenView.querySelector('[data-retry]').addEventListener('click', () => state.submittedPayload || state.review ? submitCheckIn() : reviewCheckIn());
     screenView.querySelector('[data-staff]').addEventListener('click', () => dialog.showModal());
     announce(title); focusMain();
   }
@@ -331,7 +467,7 @@
   }
 
   function reset() {
-    checkInGeneration++; checkInPending = false;
+    checkInGeneration++; checkInPending = false;successAt=0;
     Object.assign(state, blankCheckIn);
     setConnection(demoMode ? 'Demo Ready' : 'Ready to Check In', 'ready'); render(); announce('Check-in restarted.');
   }
@@ -364,7 +500,7 @@
   reducedMotion.addEventListener?.('change', () => document.documentElement.dataset.reducedMotion = String(reducedMotion.matches));
   document.documentElement.dataset.reducedMotion = String(reducedMotion.matches);
   setConnection(demoMode ? 'Demo ready' : (window.supabaseClient?.functions ? 'Ready to check in' : 'Connection needed'), window.supabaseClient?.functions || demoMode ? 'ready' : 'error');
-  let lastActivity=Date.now(),successAt=0;
+  let lastActivity=Date.now();
   const screensaver=$('#kioskScreensaver');
   function showScreensaver(){
     dialog.close();
@@ -376,7 +512,7 @@
     }else reset();
     screensaver.hidden=false;$('#kiosk-main').setAttribute('inert','');screensaver.focus();
   }
-  screensaver.addEventListener('click',()=>{screensaver.hidden=true;$('#kiosk-main').removeAttribute('inert');lastActivity=Date.now();render();});
+  screensaver.addEventListener('click',()=>{screensaver.hidden=true;$('#kiosk-main').removeAttribute('inert');lastActivity=Date.now();updateClock();render();void loadDeviceCatalog();});
   const active=()=>{lastActivity=Date.now();};document.addEventListener('pointerdown',active);document.addEventListener('keydown',active);
   window.setInterval(()=>{if(!screensaver.hidden)return;if(state.step==='done'){if(!successAt)successAt=Date.now();if(Date.now()-successAt>20000){successAt=0;showScreensaver();}}else{successAt=0;if(Date.now()-lastActivity>=120000)showScreensaver();}},1000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) showScreensaver(); });
@@ -387,7 +523,25 @@
   }
   window.addEventListener('online', connectionChanged);
   window.addEventListener('offline', connectionChanged);
-  async function loadDeviceCatalog(){let timer;const controller=new AbortController();try{timer=window.setTimeout(()=>controller.abort(),5000);const client=window.supabaseClient;if(!client?.supabaseUrl||!client.supabaseKey)return;const response=await fetch(client.supabaseUrl+'/functions/v1/public-media?catalog=devices',{headers:{apikey:client.supabaseKey},signal:controller.signal});const data=await response.json();if(response.ok&&Array.isArray(data.models)&&data.models.length)deviceCatalog=data.models.filter(row=>row&&typeof row.name==='string'&&deviceOptions.includes(row.category));}catch{}finally{window.clearTimeout(timer);}}
+  async function loadDeviceCatalog(){
+    if(catalogReady||loadingCatalog)return;
+    loadingCatalog=true;
+    let timer;const controller=new AbortController();try{timer=window.setTimeout(()=>controller.abort(),14000);const client=window.supabaseClient;if(!client?.supabaseUrl||!client.supabaseKey)return;const response=await fetch(client.supabaseUrl+'/functions/v1/public-media?catalog=devices&complete=1',{headers:{apikey:client.supabaseKey},signal:controller.signal});const data=await response.json();if(response.ok&&Array.isArray(data.models)&&data.models.length){
+      const catalog=data.models.filter(row=>row&&typeof row.name==='string'&&deviceOptions.includes(row.category));
+      if(!catalog.length)return;
+      const index=[];
+      for(let i=0;i<catalog.length;i+=180){
+        if(document.hidden||!screensaver.hidden)return;
+        for(const row of catalog.slice(i,i+180))index.push(indexRow(row));
+        if(i+180<catalog.length)await new Promise(done=>window.setTimeout(done,0));
+      }
+      deviceCatalog=catalog;searchIndex=index;catalogReady=true;
+      if(state.step==='device'&&!checkInPending){
+        const input=screenView.querySelector?.('input[name="deviceQuery"]');
+        if(input?.value&&input===document.activeElement)input.dispatchEvent(new Event('input',{bubbles:true}));
+        else if(state.browse&&!state.deviceQuery&&document.activeElement?.tagName!=='INPUT'&&document.activeElement?.tagName!=='TEXTAREA')renderDevice();
+      }
+    }}catch{}finally{loadingCatalog=false;window.clearTimeout(timer);}}
   if (resumePending()) state.step = 'locked';
-  void loadDeviceCatalog();updateClock();window.setInterval(updateClock,30000);render();$('#kiosk-main').setAttribute('inert','');
+  window.setInterval(()=>{if(screensaver.hidden&&!document.hidden)updateClock()},30000);render();$('#kiosk-main').setAttribute('inert','');
 })();

@@ -29,23 +29,23 @@ button,input,textarea,select{font-family:inherit;font-size:16px}button:focus-vis
 
 /* Motion is decorative; the customer controls never move under their fingers. */
 .kiosk-screensaver{isolation:isolate;overflow:hidden;background:#070f19}
-.kiosk-screensaver::before,.kiosk-screensaver::after{content:"";position:absolute;inset:-40%;z-index:-2;pointer-events:none}
-.kiosk-screensaver::before{background:radial-gradient(ellipse at 35% 40%,#14639a99,transparent 38%),radial-gradient(ellipse at 68% 65%,#193b8590,transparent 38%);animation:kiosk-aurora 18s ease-in-out infinite alternate}
-.kiosk-screensaver::after{z-index:-1;opacity:.22;background-image:linear-gradient(#5baeff44 1px,transparent 1px),linear-gradient(90deg,#5baeff44 1px,transparent 1px);background-size:84px 84px;transform:perspective(650px) rotateX(48deg) scale(1.2);animation:kiosk-grid 24s linear infinite;mask-image:radial-gradient(ellipse,#000 20%,transparent 67%)}
-.kiosk-screensaver .screensaver-orbit{position:absolute;z-index:-1;width:680px;height:680px;border:1px solid #5daaff25;border-radius:50%;box-shadow:0 0 90px #268bff12,inset 0 0 90px #268bff0a;animation:kiosk-orbit 22s linear infinite;pointer-events:none}
+.kiosk-screensaver::before,.kiosk-screensaver::after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none}
+.kiosk-screensaver::before{background:radial-gradient(ellipse at 35% 40%,#14639a99,transparent 38%),radial-gradient(ellipse at 68% 65%,#193b8590,transparent 38%)}
+.kiosk-screensaver::after{z-index:-1;opacity:.22;background-image:linear-gradient(#5baeff44 1px,transparent 1px),linear-gradient(90deg,#5baeff44 1px,transparent 1px);background-size:84px 84px;}
+.kiosk-screensaver .screensaver-orbit{position:absolute;z-index:-1;width:min(88vw,680px);height:min(88vw,680px);border:1px solid #5daaff25;border-radius:50%;pointer-events:none}
 .kiosk-screensaver .screensaver-orbit::before{content:"";position:absolute;width:10px;height:10px;background:#8cd6ff;top:15%;left:14%;border-radius:50%;box-shadow:0 0 22px 5px #4da8ff80}
-.kiosk-screensaver .orbit-two{width:940px;height:940px;animation-direction:reverse;animation-duration:36s;opacity:.55}
+.kiosk-screensaver .orbit-two{width:min(128vw,940px);height:min(128vw,940px);opacity:.55}
 .kiosk-screensaver .screensaver-trace{position:absolute;z-index:-1;width:48vw;height:2px;max-width:none;background:linear-gradient(90deg,transparent,#70bfffaa,transparent);transform:rotate(-28deg);opacity:0;animation:kiosk-trace 9s linear infinite;pointer-events:none}
 .kiosk-screensaver .trace-one{top:25%;left:-50%}.kiosk-screensaver .trace-two{bottom:22%;left:-50%;animation-delay:4.5s}
-.kiosk-screensaver img{filter:drop-shadow(0 14px 30px #0008);animation:kiosk-logo 7s ease-in-out infinite alternate}
+.kiosk-screensaver img{filter:none;animation:kiosk-logo 7s ease-in-out infinite alternate}
 .kiosk-screensaver strong{animation:kiosk-invitation 4s ease-in-out infinite}
-.screen-view{animation:kiosk-enter .28s ease-out both}.ambient-one{animation:kiosk-aurora 20s ease-in-out infinite alternate}.ambient-two{animation:kiosk-aurora 26s ease-in-out infinite alternate-reverse}
-@keyframes kiosk-aurora{from{transform:translate(-3%,-2%) rotate(-4deg) scale(1)}to{transform:translate(5%,4%) rotate(7deg) scale(1.12)}}
-@keyframes kiosk-grid{from{background-position:0 0}to{background-position:84px 168px}}
-@keyframes kiosk-orbit{to{transform:rotate(360deg)}}
+.screen-view{animation:kiosk-enter .18s ease-out both}.ambient-one,.ambient-two{display:none}
+
+
+
 @keyframes kiosk-trace{0%{opacity:0;translate:0 0}15%{opacity:.9}65%{opacity:.5}100%{opacity:0;translate:210vw -45vh}}
 @keyframes kiosk-logo{from{transform:translateY(0)}to{transform:translateY(-9px)}}
-@keyframes kiosk-invitation{0%,100%{text-shadow:0 0 16px #67baff10}50%{text-shadow:0 0 28px #67baff66}}
+@keyframes kiosk-invitation{0%,100%{opacity:1}50%{opacity:.78}}
 @keyframes kiosk-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.kiosk-screensaver,.kiosk-screensaver *,.kiosk-screensaver::before,.kiosk-screensaver::after,.screen-view,.ambient-one,.ambient-two{animation:none!important}}
 
@@ -57,3 +57,30 @@ button,input,textarea,select{font-family:inherit;font-size:16px}button:focus-vis
 .status-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
 .status-step>span:first-child{flex:0 0 1.6rem}
 @media(max-width:600px){.receipt-top{gap:8px}.receipt-main{display:grid;grid-template-columns:minmax(0,1fr)}.receipt-meta{display:grid;grid-template-columns:minmax(0,1fr)}.status-steps{grid-template-columns:minmax(0,1fr)}.confirmation-actions>.button{min-width:0;max-width:100%;white-space:normal}}
+
+/* Tablet check-in: keep search and manual entry usable without the catalog. */
+.finder{display:grid;gap:18px;min-width:0}
+.finder section,.finder .review-card{display:grid;gap:12px;padding:18px;border-radius:18px;background:#101d2c;border:1px solid #2d445f;min-width:0}
+.finder .field,.finder input,.finder select{width:100%;min-width:0;box-sizing:border-box}
+.finder .matches{display:grid;gap:6px;overflow:auto;max-height:240px;overscroll-behavior:contain}
+.finder .matches:empty{display:none}
+.finder .matches button{min-height:50px;color:#f2f8ff;font-size:17px;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:12px 14px;background:#20364f;border:1px solid #365579;border-radius:10px;cursor:pointer}
+.finder .matches button:last-child{color:#8dd4ff;border-color:#318edc}
+.finder .finder-hint,.finder .diagnose span,.finder .review-card small{font-size:15px;line-height:1.45;color:#a7c3de;margin:0}
+.finder .browse summary{color:#8dd4ff;font-size:16px;padding:10px 0;cursor:pointer;min-height:42px}
+.finder .browse .form-grid{margin:12px 0;gap:14px}
+.finder .diagnose{display:flex;gap:14px;align-items:center}
+.finder .diagnose button{min-height:48px;background:#133558;color:#b6e4ff;border:1px solid #349dff}
+.finder.review-drop .review-card{padding:24px;border-color:#369cff;gap:9px}
+.finder .review-card strong{font-size:clamp(21px,3vw,30px);line-height:1.24;color:#f6faff;overflow-wrap:anywhere}
+.finder .review-card small:not(:first-child){margin-top:14px}
+.finder .review-card p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.finder .button{white-space:normal;height:auto}
+@media(max-width:600px){.finder section{padding:12px}.finder .form-actions{display:grid;grid-template-columns:1fr}}
+
+/* Static grid and rings, with motion limited to small composited surfaces. */
+.kiosk-screensaver{contain:strict}
+.kiosk-screensaver:not([hidden])~.kiosk-shell{visibility:hidden}
+.kiosk-screensaver .trace-two{display:none}
+.kiosk-screensaver .screensaver-orbit::before{box-shadow:0 0 10px #4da8ff80}
+@media(prefers-reduced-motion:reduce){.kiosk-screensaver *{animation:none!important}}
