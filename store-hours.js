@@ -49,12 +49,40 @@
     return note;
   }
 
-  function updateForm(form) {
+  // Only the selected date is queried. No exception calendar is rendered publicly.
+  const lookups=new WeakMap();
+  async function updateForm(form, refresh=false) {
     const date = form.elements.date;
     const time = form.elements.time;
     if (!date || !time) return;
     const selectedDay = dayFor(date.value);
-    const range = selectedDay ? storeHours?.[selectedDay.key] : null;
+    let range = selectedDay ? storeHours?.[selectedDay.key] : null;
+    const live=typeof window.supabaseClient?.rpc==='function';
+    if (!selectedDay) lookups.delete(form);
+    if (selectedDay && live) {
+      const day=date.value;
+      let request=lookups.get(form);
+      if(refresh||request?.day!==day){
+        request={day};lookups.set(form,request);
+        date.setCustomValidity('Checking available windows…');
+        time.disabled=true;
+        noteFor(time).textContent='Checking available appointment windows…';
+        try{
+          const {data,error}=await window.supabaseClient.rpc('customer_booking_hours',{p_day:day});
+          if(lookups.get(form)!==request||date.value!==day)return;
+          if(error||!data||!Object.hasOwn(data,'range'))throw new Error('No availability response');
+          request.range=data.range;
+        }catch{
+          if(lookups.get(form)!==request||date.value!==day)return;
+          lookups.delete(form);
+          const message='Could not confirm availability. Please reselect your date.';
+          date.setCustomValidity(message);time.disabled=true;
+          setOptions(time,[],'Reselect a Date');noteFor(time).textContent=message;return;
+        }
+      }
+      if(!Object.hasOwn(request,'range'))return;
+      range=request.range;
+    }
     const windows=windowsFor(range);
     const note = noteFor(time);
     if (!selectedDay) {
@@ -64,8 +92,8 @@
       time.setCustomValidity('');
       note.textContent = 'Choose a day to see every available window for current store hours.';
     } else if (!windows.length) {
-      const message = `GotCracked is closed on ${selectedDay.label}. Choose another day.`;
-      setOptions(time,[],'Closed That Day');
+      const message = live ? "No appointment windows are available. Please choose another date." : `GotCracked is closed on ${selectedDay.label}. Choose another day.`;
+      setOptions(time,[],live?'No Windows Available':'Closed That Day');
       date.setCustomValidity(message);
       time.disabled = true;
       time.setCustomValidity('');
@@ -75,7 +103,7 @@
       date.setCustomValidity('');
       time.disabled = false;
       time.setCustomValidity('');
-      note.textContent = `${selectedDay.label} store hours: ${formatHour(range[0])}–${formatHour(range[1])}. Choose any available window.`;
+      note.textContent = live ? 'Choose an available appointment window.' : `${selectedDay.label} store hours: ${formatHour(range[0])}–${formatHour(range[1])}. Choose any available window.`;
     }
   }
 
@@ -86,7 +114,7 @@
       date.dataset.storeHoursWired = 'true';
       // Native reset changes values after the reset event; refresh the dependent choices next turn.
       form.addEventListener('reset',()=>setTimeout(()=>updateForm(form),0));
-      date.addEventListener('change',()=>updateForm(form));
+      date.addEventListener('change',()=>updateForm(form,true));
       form.elements.time?.addEventListener('change',()=>updateForm(form));
       updateForm(form);
     });
@@ -105,7 +133,7 @@
     }
     renderFooterHours();
     wireForms();
-    document.querySelectorAll('#booking-form,#appointment-form').forEach(updateForm);
+    document.querySelectorAll('#booking-form,#appointment-form').forEach(form=>updateForm(form));
   }
 
   const start=()=>{void loadHours();setTimeout(renderFooterHours,0);};
