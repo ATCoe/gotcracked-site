@@ -73,7 +73,7 @@ const footerPages=['index.html','learn.html','pc-build.html','request.html','app
 for(const file of footerPages){
   const html=fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
   assert.doesNotMatch(html,/Morning \(9 AM–12 PM\)|Late afternoon \(4–6 PM\)/,`${file} must not ship stale fixed windows`);
-  assert.match(html,/store-hours\.js\?v=20261029-form-recovery1/,`${file} must load the shared settings-driven hours runtime`);
+  assert.match(html,/store-hours\.js\?v=20261212-date-hours1/,`${file} must load the shared settings-driven hours runtime`);
   assert.ok(html.indexOf('customer-chat.js')<html.indexOf('store-hours.js'),`${file} must create the footer hours host before the shared runtime starts`);
 }
 
@@ -83,3 +83,23 @@ assert.match(chat,/Monday–Friday<\/span> <strong>10 AM–8 PM/);
 assert.match(chat,/Saturday<\/span> <strong>10 AM–6 PM/);
 
 console.log('PASS shared live footer hours and complete, opening-safe appointment windows with safe date switching.');
+
+const savedFooter=footer.innerHTML;
+let finish;
+window.supabaseClient.rpc=async(name,{p_day})=>{
+ assert.equal(name,'customer_booking_hours');
+ if(p_day==='2026-12-24')return new Promise(resolve=>{finish=resolve});
+ return {data:{range:p_day==='2026-12-25'?null:['11:30','14:00']}};
+};
+date.value='2026-12-24';const stale=date.change();
+date.value='2026-12-25';await date.change();
+finish({data:{range:['10:00','20:00']}});await stale;
+assert.equal(time.disabled,true);assert.match(date.validity,/No appointment/);
+date.value='2026-12-27';await date.change();
+assert.equal(time.disabled,false);assert.equal(time.options[1].textContent,'11:30 AM–2 PM');
+assert.doesNotMatch(note.textContent,/holiday|11:30|Christmas/i);
+assert.equal(footer.innerHTML,savedFooter);
+window.supabaseClient.rpc=async()=>({error:'offline'});
+date.value='2026-12-28';await date.change();assert.equal(time.disabled,true);
+assert.match(date.validity,/Could not confirm/);
+console.log('PASS date-specific windows, delayed responses, unchanged regular footer and failure state.');
